@@ -1,0 +1,158 @@
+<?php
+// Shared page chrome for the IRONHOUSE redesign: <head>, brand mark, the logged-in sidebar shell, status chips.
+require_once __DIR__ . '/images.php';
+
+if (!function_exists('e')) {
+    function e($value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+function page_head(string $title, string $base, string $bodyClass = ''): void
+{ ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e($title) ?> | IRONHOUSE GYM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+    <link rel="stylesheet" href="<?= $base ?>assets/css/app.css">
+    <script src="<?= $base ?>assets/js/script.js" defer></script>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased <?= e($bodyClass) ?>">
+<?php }
+
+function brand(string $size = 'md'): void
+{
+    $box = $size === 'lg' ? 'w-10 h-10' : 'w-9 h-9'; ?>
+    <span class="flex items-center gap-3">
+        <span class="<?= $box ?> rounded-md bg-iron-red flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-on-primary text-title-lg" aria-hidden="true">fitness_center</span>
+        </span>
+        <span class="font-display text-headline-sm uppercase tracking-wider text-on-surface">IRONHOUSE <span class="text-iron-red">GYM</span></span>
+    </span>
+<?php }
+
+function icon(string $name, string $class = ''): string
+{
+    return '<span class="material-symbols-outlined ' . $class . '" aria-hidden="true">' . $name . '</span>';
+}
+
+const NAV = [
+    'Admin' => [
+        ['dashboard', 'Dashboard', 'admin.php'],
+        ['fitness_center', 'Equipment', 'manage_equipment.php'],
+        ['card_membership', 'Membership Plans', 'manage_membership_plan.php'],
+        ['person', 'Profile', 'admin.php#profile'],
+    ],
+    'Receptionist' => [
+        ['dashboard', 'Dashboard', 'receptionist.php'],
+        ['person_add', 'Register Member', 'register_member.php'],
+        ['groups', 'Manage Members', 'manage_members.php'],
+        ['receipt_long', 'Generate Receipt', 'generate_receipts.php'],
+    ],
+    'Trainer' => [
+        ['dashboard', 'Dashboard', 'trainer.php'],
+        ['groups', 'My Members', 'trainer.php#members'],
+        ['monitoring', 'Measurements', 'manage_measurements.php'],
+    ],
+    'Member' => [
+        ['dashboard', 'Dashboard', 'member.php'],
+        ['card_membership', 'My Plan', 'member.php#plan'],
+        ['monitoring', 'Progress', 'member.php#progress'],
+        ['person', 'Profile', 'member.php#profile'],
+    ],
+];
+
+// Opens the logged-in layout: sidebar (role nav + user card) and the <main> column.
+// $active is the nav label to highlight. Pages live in dashboard/<role>/, so the site root is ../../
+function app_start(string $title, string $active, string $userName): void
+{
+    $role = $_SESSION['User_type'];
+    page_head($title, '../../', 'min-h-screen lg:flex'); ?>
+<aside class="lg:w-64 shrink-0 bg-surface-container border-b lg:border-b-0 lg:border-r border-outline lg:min-h-screen flex flex-col justify-between gap-6 p-6 lg:sticky lg:top-0 lg:h-screen">
+    <div class="flex flex-col gap-8">
+        <a href="../../index.php"><?php brand(); ?></a>
+        <nav class="flex flex-wrap lg:flex-col gap-2" aria-label="<?= e($role) ?> navigation">
+            <?php foreach (NAV[$role] as [$ic, $label, $href]):
+                $on = $label === $active; ?>
+                <a href="<?= e($href) ?>" <?= $on ? 'aria-current="page"' : '' ?>
+                   class="flex items-center gap-3 rounded-full px-4 py-3 font-label text-label-lg transition-colors duration-state-change <?= $on ? 'bg-iron-red text-on-primary' : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high' ?>">
+                    <?= icon($ic, 'text-title-lg ' . ($on ? '' : 'text-iron-red')) ?>
+                    <span><?= e($label) ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+    </div>
+    <div class="rounded-card bg-surface-container-high border border-outline p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <p class="font-label text-label-lg text-on-surface leading-tight truncate"><?= e($userName) ?></p>
+            <p class="font-body text-body-sm text-iron-red-text"><?= e($role === 'Receptionist' ? 'Front Desk' : $role) ?></p>
+        </div>
+        <a href="../../logout.php" aria-label="Log out" title="Log out"
+           class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container hover:bg-outline text-iron-red border border-outline shrink-0">
+            <?= icon('logout', 'text-title-md') ?>
+        </a>
+    </div>
+</aside>
+<main class="flex-1 min-w-0 p-5 sm:p-8 flex flex-col gap-8 max-w-[1184px]">
+<?php }
+
+function app_end(): void
+{ ?>
+</main>
+</body>
+</html>
+<?php }
+
+// Photo banner at the top of each dashboard.
+function banner(string $imgKey, string $eyebrow, string $before, string $red = ''): void
+{
+    $src = img($imgKey, '../../'); ?>
+    <section class="relative rounded-card overflow-hidden border border-outline p-8 flex flex-col justify-end min-h-[180px] bg-surface-container">
+        <?php if ($src): ?><img src="<?= e($src) ?>" alt="" class="absolute inset-0 w-full h-full object-cover"><?php endif; ?>
+        <div class="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 to-surface/40"></div>
+        <div class="absolute top-0 right-0 w-28 h-3 stripe-accent opacity-90" aria-hidden="true"></div>
+        <div class="relative z-10 flex flex-col gap-1">
+            <p class="font-label text-label-md uppercase tracking-widest text-on-surface-muted tabular-nums"><?= e($eyebrow) ?></p>
+            <h1 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface"><?= e($before) ?> <span class="text-iron-red"><?= e($red) ?></span></h1>
+        </div>
+    </section>
+<?php }
+
+// Coloured pill for equipment condition and membership status.
+function chip(string $label): string
+{
+    $tone = [
+        'Excellent' => 'bg-success-container text-on-success-container',
+        'Good' => 'bg-success-container text-on-success-container',
+        'Active' => 'bg-success-container text-on-success-container',
+        'New' => 'bg-info-container text-on-info-container',
+        'Fair' => 'bg-warning-container text-on-warning-container',
+        'Expired' => 'bg-iron-red-tint text-iron-red-text',
+        'Poor' => 'bg-iron-red-tint text-iron-red-text',
+    ][$label] ?? 'bg-surface-container-high text-on-surface-muted';
+    return '<span class="inline-flex rounded-full px-3 py-1 font-label text-label-md ' . $tone . '">' . e($label) . '</span>';
+}
+
+// Photo if there is one, else initials on a dark disc.
+function avatar(int $userId, string $name, string $size = 'w-11 h-11'): string
+{
+    $src = img("user-$userId", '../../');
+    if ($src) {
+        return '<img src="' . e($src) . '" alt="" class="' . $size . ' rounded-full object-cover border border-outline shrink-0">';
+    }
+    $initials = strtoupper(implode('', array_map(fn($w) => $w[0] ?? '', array_slice(preg_split('/\s+/', trim($name)), 0, 2))));
+    return '<span class="' . $size . ' rounded-full bg-surface-container-high border border-outline shrink-0 inline-flex items-center justify-center font-label text-label-lg text-on-surface">' . e($initials) . '</span>';
+}
+
+function alerts(string $success = '', string $error = ''): void
+{
+    if ($success) echo '<div role="status" class="rounded-card border border-success/40 bg-success-container text-on-success-container px-5 py-3 font-body text-body-md">' . e($success) . '</div>';
+    if ($error) echo '<div role="alert" class="rounded-card border border-iron-red/40 bg-iron-red-tint text-iron-red-text px-5 py-3 font-body text-body-md">' . e($error) . '</div>';
+}

@@ -1,0 +1,18 @@
+/* Source for assets/css/app.css. Rebuild after changing classes in any .php file:
+   npx tailwindcss@3 -c tailwind.config.js -i assets/css/tailwind.src.css -o assets/css/app.css --minify */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { color-scheme: dark; scroll-behavior: smooth; }
+  :focus-visible { outline: 2px solid #E5241B; outline-offset: 2px; }
+}
+
+.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+.stripe-accent { background-image: repeating-linear-gradient(-45deg, #E5241B, #E5241B 6px, transparent 6px, transparent 14px); }
+
+/* Form field used across every dashboard form. */
+@layer components {
+  .field { @apply w-full rounded-md bg-surface-container-high border-outline text-on-surface placeholder:text-on-surface-muted px-4 py-3 text-body-md focus:border-iron-red focus:ring-1 focus:ring-iron-red read-only:text-on-surface-muted disabled:text-on-surface-muted; }
+}

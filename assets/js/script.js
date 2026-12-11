@@ -31,3 +31,19 @@ function toggleVisibility(elementId, button) {
     el.style.display = hidden ? 'block' : 'none';
     if (button) button.textContent = hidden ? 'Hide Details' : 'Show Details';
 }
+
+// Login page: demo account buttons fill in the form.
+document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.demo-btn');
+    if (!btn) return;
+    document.getElementById('email').value = btn.dataset.demoEmail;
+    document.getElementById('password').value = btn.dataset.demoPassword;
+    document.querySelectorAll('.demo-btn').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('bg-iron-red', on);
+        b.classList.toggle('text-on-primary', on);
+        b.classList.toggle('border-iron-red', on);
+        b.classList.toggle('bg-surface-container-high', !on);
+        b.classList.toggle('text-on-surface-muted', !on);
+    });
+});
