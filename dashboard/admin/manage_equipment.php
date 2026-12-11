@@ -77,7 +77,7 @@ page_title('Inventory control', 'Gym', 'Equipment', pill("$total total items"));
 alerts($success, $error);
 ?>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-    <section class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
+    <section <?= fill_row($equipment->num_rows, [1, 2, 2, 2], '1.5rem', 'lg:col-span-8') ?>>
         <?php if ($equipment->num_rows === 0): ?>
             <p class="<?= CARD ?> p-6 text-on-surface-muted sm:col-span-2">No equipment yet. Add the first item with the form.</p>
         <?php endif; ?>

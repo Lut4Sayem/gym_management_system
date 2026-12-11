@@ -113,13 +113,13 @@ $cardPick = 'cursor-pointer rounded-card bg-surface-container-high border border
             <h2 class="font-headline text-headline-sm uppercase text-on-surface">Membership Plan</h2>
             <p class="font-body text-body-sm text-on-surface-muted">Pre-fills the first receipt on the next step.</p>
         </div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div <?= fill_row(count($planRows), [2, 2, 4, 4], '1rem') ?>>
             <?php foreach ($planRows as $p): ?>
                 <label class="<?= $cardPick ?> flex-col gap-1">
                     <input type="radio" name="plan_id" value="<?= e($p['Plan_id']) ?>" class="sr-only" <?= $pickedPlan === (int) $p['Plan_id'] ? 'checked' : '' ?>>
                     <span class="font-headline text-headline-sm uppercase text-on-surface"><?= e($p['Name']) ?></span>
                     <span class="font-body text-body-sm text-on-surface-muted tabular-nums"><?= e($p['Duration']) ?> days</span>
-                    <span class="font-display text-headline-lg text-iron-red tabular-nums">৳<?= number_format((float) $p['Amount']) ?></span>
+                    <?= fit_num('৳' . number_format((float) $p['Amount']), 'text-iron-red', '36px') ?>
                 </label>
             <?php endforeach; ?>
         </div>
@@ -130,7 +130,7 @@ $cardPick = 'cursor-pointer rounded-card bg-surface-container-high border border
             <h2 class="font-headline text-headline-sm uppercase text-on-surface">Assign Trainer</h2>
             <p class="font-body text-body-sm text-on-surface-muted">Optional. You can change it later in Manage Members.</p>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div <?= fill_row(count($trainerRows) + 1, [2, 3, 3, 6], '1rem') ?>>
             <label class="<?= $cardPick ?> flex-col items-center justify-center gap-2 text-center">
                 <input type="radio" name="trainer_id" value="0" class="sr-only" <?= $pickedTrainer === 0 ? 'checked' : '' ?>>
                 <span class="w-16 h-16 rounded-full bg-surface-container border border-outline inline-flex items-center justify-center"><?= icon('person_off', 'text-on-surface-muted text-headline-sm') ?></span>

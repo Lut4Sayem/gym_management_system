@@ -79,7 +79,7 @@ page_title('Business', 'Club', 'Reports', pill('Updated ' . date('j M Y, H:i')))
     ] as [$label, $ic, $value, $sub, $red]): ?>
         <article class="<?= CARD ?> p-6 flex flex-col justify-between gap-3">
             <div class="flex items-center justify-between"><span class="font-label text-label-md uppercase text-on-surface-muted"><?= e($label) ?></span><?= icon($ic, 'text-iron-red text-headline-sm') ?></div>
-            <div><p class="font-display text-display-lg tabular-nums <?= $red ? 'text-iron-red' : 'text-on-surface' ?>"><?= e($value) ?></p><p class="font-body text-body-sm text-on-surface-muted pt-1"><?= e($sub) ?></p></div>
+            <div><?= fit_num((string) $value, $red ? 'text-iron-red' : 'text-on-surface') ?><p class="font-body text-body-sm text-on-surface-muted pt-1"><?= e($sub) ?></p></div>
         </article>
     <?php endforeach; ?>
 </section>

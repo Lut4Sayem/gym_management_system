@@ -311,3 +311,21 @@ const RECEIPTS_SQL = "
     JOIN membership_plan mp ON r.Plan_id = mp.Plan_id
     LEFT JOIN user g ON r.Generated_by = g.ID";
 
+
+// Attributes for a .fill-row list of $n items. $max: most columns on [phone, sm, lg, xl].
+// Each breakpoint is balanced (5 items, max 4 -> 3 + 2) and the last row stretches, so no row has a gap.
+function fill_row(int $n, array $max = [1, 2, 3, 4], string $gap = '1.5rem', string $class = ''): string
+{
+    $style = '--gap:' . $gap;
+    foreach ($max as $i => $m) {
+        $rows = max(1, (int) ceil($n / $m));
+        $style .= ";--c$i:" . max(1, (int) ceil($n / $rows));
+    }
+    return 'class="fill-row ' . $class . '" style="' . $style . '"';
+}
+
+// A big stat number that scales down to fit its @container card.
+function fit_num(string $text, string $class = '', string $max = '52px'): string
+{
+    return '<div class="@container w-full"><p class="fit-num font-display font-extrabold leading-[1.05] tracking-[-0.5px] tabular-nums ' . $class . '" style="--len:' . max(3, mb_strlen($text)) . ';--fs:' . $max . '">' . e($text) . '</p></div>';
+}

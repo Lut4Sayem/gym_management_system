@@ -46,13 +46,13 @@ page_head('Receipt #' . $r['Receipt_no'], '../../', 'min-h-screen print:bg-white
                 <p class="font-headline text-headline-sm text-iron-red tabular-nums">#<?= e($r['Receipt_no']) ?></p>
             </div>
         </header>
-        <div class="grid grid-cols-2 gap-6">
-            <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div class="min-w-0 break-words">
                 <p class="font-label text-label-md uppercase text-[#52525B]">Billed to</p>
                 <p class="font-title text-title-lg"><?= e($r['Member_Name']) ?></p>
                 <p class="font-body text-body-sm text-[#52525B]"><?= e($r['Member_Email']) ?> · Member ID <?= e($r['Member_ID']) ?></p>
             </div>
-            <div class="text-right">
+            <div class="sm:text-right">
                 <p class="font-label text-label-md uppercase text-[#52525B]">Payment date</p>
                 <p class="font-title text-title-md tabular-nums"><?= e(date('j M Y', strtotime($r['Date_of_purchase']))) ?></p>
                 <p class="font-body text-body-sm text-[#52525B]">Issued <?= e(date('j M Y', strtotime($r['Date_of_creation']))) ?> by <?= e($r['Issued_By'] ?? '—') ?></p>

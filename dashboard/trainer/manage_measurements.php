@@ -122,7 +122,7 @@ app_start('Member Progress', 'My Members', current_user_name($conn));
             <p class="font-body text-body-md text-on-surface-muted"><?= e($member['Age']) ?> · <?= e($member['Gender']) ?></p>
         </div>
     </div>
-    <dl class="flex gap-8">
+    <dl class="flex flex-wrap gap-x-8 gap-y-3">
         <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Weight</dt><dd class="font-display text-headline-lg tabular-nums"><?= $latest ? e((float) $latest['Weight']) . ' kg' : '—' ?></dd></div>
         <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">BMI</dt><dd class="font-display text-headline-lg tabular-nums text-iron-red"><?= $latest ? (bmi($latest['Height'], $latest['Weight']) ?? '—') : '—' ?></dd></div>
         <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Change</dt><dd class="font-display text-headline-lg tabular-nums"><?= $change === null ? '—' : sprintf('%+.1f kg', $change) ?></dd></div>

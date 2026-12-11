@@ -7,6 +7,8 @@
 @layer base {
   html { color-scheme: dark; scroll-behavior: smooth; }
   :focus-visible { outline: 2px solid #E5241B; outline-offset: 2px; }
+  /* keeps sr-only labels inside table scrollers from widening the page */
+  .overflow-x-auto, .overflow-y-auto { position: relative; }
 }
 
 .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
@@ -16,3 +18,14 @@
 @layer components {
   .field { @apply w-full rounded-md bg-surface-container-high border-outline text-on-surface placeholder:text-on-surface-muted px-4 py-3 text-body-md focus:border-iron-red focus:ring-1 focus:ring-iron-red read-only:text-on-surface-muted disabled:text-on-surface-muted; }
 }
+
+/* Rows that always fill the width, whatever the item count. fill_row() in includes/layout.php
+   sets --c0..--c3 (columns on phone, sm, lg, xl), balanced so no row has empty slots. */
+.fill-row { display: flex; flex-wrap: wrap; gap: var(--gap, 1.5rem); --c: var(--c0); }
+.fill-row > * { flex: 1 1 calc((100% - (var(--c) - 1) * var(--gap, 1.5rem)) / var(--c)); min-width: 0; }
+@media (min-width: 640px) { .fill-row { --c: var(--c1); } }
+@media (min-width: 1024px) { .fill-row { --c: var(--c2); } }
+@media (min-width: 1280px) { .fill-row { --c: var(--c3); } }
+
+/* Big numbers shrink to fit their card instead of spilling out (the card needs the @container class). */
+.fit-num { font-size: min(var(--fs, 3.5rem), calc(100cqw / (var(--len) * 0.56))); white-space: nowrap; }

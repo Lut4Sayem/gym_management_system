@@ -71,19 +71,19 @@ alerts($success, $error);
 <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
     <article class="rounded-card bg-iron-red text-on-primary p-6 flex flex-col gap-2">
         <span class="font-label text-label-md uppercase flex items-center justify-between">Your shift <?= icon('schedule', 'text-headline-sm') ?></span>
-        <p class="font-display text-display-lg tabular-nums"><?= e(substr($trainer['Shift_start'], 0, 5)) ?>–<?= e(substr($trainer['Shift_end'], 0, 5)) ?></p>
+        <?= fit_num(substr($trainer['Shift_start'], 0, 5) . '–' . substr($trainer['Shift_end'], 0, 5)) ?>
     </article>
     <article class="<?= CARD ?> p-6 flex flex-col gap-2">
         <span class="font-label text-label-md uppercase text-on-surface-muted flex items-center justify-between">Hourly rate <?= icon('payments', 'text-iron-red text-headline-sm') ?></span>
-        <p class="font-display text-display-lg tabular-nums">৳<?= number_format((float) $trainer['Hourly_wage']) ?></p>
+        <?= fit_num('৳' . number_format((float) $trainer['Hourly_wage'])) ?>
     </article>
     <article class="<?= CARD ?> p-6 flex flex-col gap-2">
         <span class="font-label text-label-md uppercase text-on-surface-muted flex items-center justify-between">Assigned members <?= icon('groups', 'text-iron-red text-headline-sm') ?></span>
-        <p class="font-display text-display-lg tabular-nums"><?= count($members) ?></p>
+        <?= fit_num((string) count($members)) ?>
     </article>
     <article class="<?= CARD ?> p-6 flex flex-col gap-2">
         <span class="font-label text-label-md uppercase text-on-surface-muted flex items-center justify-between">Upcoming sessions <?= icon('event', 'text-iron-red text-headline-sm') ?></span>
-        <p class="font-display text-display-lg tabular-nums"><?= $upcoming ?></p>
+        <?= fit_num((string) $upcoming) ?>
     </article>
 </section>
 
@@ -122,7 +122,7 @@ alerts($success, $error);
     <?php if (!$members): ?>
         <p class="<?= CARD ?> p-6 text-on-surface-muted">No members are assigned to you yet. The front desk assigns members to trainers.</p>
     <?php endif; ?>
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+    <div <?= fill_row(count($members), [1, 2, 2, 4]) ?>>
         <?php foreach ($members as $m): $b = bmi($m['Height'], $m['Weight']); ?>
             <article class="<?= CARD ?> p-6 flex flex-col gap-5">
                 <div class="flex items-center gap-4">

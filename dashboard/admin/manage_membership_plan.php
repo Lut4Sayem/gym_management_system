@@ -81,7 +81,7 @@ page_title('Pricing tiers', 'Membership', 'Plans', pill(count($planRows) . ' pla
 alerts($success, $error);
 ?>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-    <section class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-6 items-stretch">
+    <section <?= fill_row(count($planRows), [1, 2, 2, 2], '1.5rem', 'lg:col-span-8') ?>>
         <?php if (!$planRows): ?>
             <p class="<?= CARD ?> p-6 text-on-surface-muted sm:col-span-2">No plans yet. Add the first one with the form.</p>
         <?php endif; ?>
@@ -93,7 +93,7 @@ alerts($success, $error);
                         <?php if ($best): ?><span class="rounded-full bg-iron-red text-on-primary px-3 py-0.5 font-label text-label-md">Best value</span><?php endif; ?>
                     </div>
                     <h2 class="font-headline text-headline-md uppercase text-on-surface"><?= e($p['Name']) ?></h2>
-                    <p class="font-display text-display-lg tabular-nums pt-2 <?= $best ? 'text-iron-red' : 'text-on-surface' ?>">৳<?= number_format((float) $p['Amount']) ?></p>
+                    <div class="pt-2"><?= fit_num('৳' . number_format((float) $p['Amount']), $best ? 'text-iron-red' : 'text-on-surface') ?></div>
                     <p class="font-body text-body-sm text-on-surface-muted flex items-center gap-1.5"><?= icon('groups', 'text-iron-red text-body-lg') ?> <?= e($p['member_count']) ?> member<?= $p['member_count'] == 1 ? '' : 's' ?> on this plan</p>
                 </div>
                 <div class="flex items-center gap-3 pt-4 border-t border-outline">

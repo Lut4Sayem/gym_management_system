@@ -32,7 +32,7 @@ app_start('Enquiries', 'Enquiries', current_user_name($conn));
 page_title('From the website', 'Enquiries &', 'Requests', pill($open . ' new'));
 alerts($success);
 ?>
-<section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<section <?= fill_row(count($enquiries), [1, 1, 2, 2]) ?>>
     <?php if (!$enquiries): ?><p class="<?= CARD ?> p-6 text-on-surface-muted">No enquiries yet.</p><?php endif; ?>
     <?php foreach ($enquiries as $q): $renewal = $q['Member_ID'] !== null; ?>
         <article class="<?= CARD ?> p-6 flex flex-col gap-4 <?= $q['Status'] === 'New' ? 'border-iron-red/50' : '' ?>">
@@ -43,7 +43,7 @@ alerts($success);
                 </div>
                 <?= chip($q['Status']) ?>
             </div>
-            <dl class="grid grid-cols-2 gap-3 font-body text-body-md">
+            <dl class="flex flex-wrap gap-x-10 gap-y-3 font-body text-body-md">
                 <?php if ($q['Phone'] !== ''): ?><div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Phone</dt><dd><a href="tel:<?= e($q['Phone']) ?>" class="hover:text-iron-red-text"><?= e($q['Phone']) ?></a></dd></div><?php endif; ?>
                 <?php if ($q['Email']): ?><div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Email</dt><dd class="truncate"><a href="mailto:<?= e($q['Email']) ?>" class="hover:text-iron-red-text"><?= e($q['Email']) ?></a></dd></div><?php endif; ?>
                 <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Plan</dt><dd><?= e($q['Plan_Name'] ?? 'Not sure yet') ?></dd></div>

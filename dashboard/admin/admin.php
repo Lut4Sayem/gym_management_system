@@ -103,7 +103,7 @@ alerts($success, $error);
             <span class="font-label text-label-md uppercase">Members</span><?= icon('groups', 'text-headline-sm') ?>
         </div>
         <div>
-            <p class="font-display text-display-lg tabular-nums"><?= e($counts['members']) ?></p>
+            <?= fit_num((string) $counts['members']) ?>
             <span class="inline-flex rounded-full bg-primary-container text-on-primary-container px-2.5 py-0.5 font-label text-label-md mt-1"><?= $active ?> active · <?= $counts['members'] - $active ?> expired</span>
         </div>
     </article>
@@ -117,7 +117,7 @@ alerts($success, $error);
                 <span class="font-label text-label-md uppercase text-on-surface-muted"><?= e($label) ?></span><?= icon($ic, 'text-iron-red text-headline-sm') ?>
             </div>
             <div>
-                <p class="font-display text-display-lg tabular-nums <?= $red ? 'text-iron-red' : 'text-on-surface' ?>"><?= e($value) ?></p>
+                <?= fit_num((string) $value, $red ? 'text-iron-red' : 'text-on-surface') ?>
                 <p class="font-body text-body-sm text-on-surface-muted pt-1"><?= e($sub) ?></p>
             </div>
         </article>

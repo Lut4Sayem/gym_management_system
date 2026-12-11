@@ -114,7 +114,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
             </div>
             <p class="font-body text-body-md text-on-surface-muted max-w-md">Full access to the strength floor, cardio zone and locker rooms across every shift. Sign up at the front desk.</p>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+        <div <?= fill_row(count($plans), [1, 2, 4, 4]) ?>>
             <?php foreach ($plans as $i => $p):
                 $best = $i === $bestIndex; ?>
                 <article class="rounded-card bg-surface-container <?= $best ? 'border-2 border-iron-red' : 'border border-outline' ?> p-6 flex flex-col justify-between gap-6">
@@ -124,7 +124,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
                             <?php if ($best): ?><span class="rounded-full bg-iron-red text-on-primary px-3 py-1 font-label text-label-md">Best value</span><?php endif; ?>
                         </div>
                         <p class="font-body text-body-sm text-on-surface-muted tabular-nums"><?= e($p['Duration']) ?> days full access</p>
-                        <p class="font-display text-display-lg tabular-nums <?= $best ? 'text-iron-red' : 'text-on-surface' ?>">৳<?= number_format((float) $p['Amount']) ?></p>
+                        <?= fit_num('৳' . number_format((float) $p['Amount']), $best ? 'text-iron-red' : 'text-on-surface') ?>
                         <ul class="flex flex-col gap-2 pt-3 border-t border-outline text-body-sm text-on-surface-muted">
                             <li class="flex items-center gap-2"><?= icon('check_circle', 'text-iron-red text-body-lg') ?> Unlimited floor access</li>
                             <li class="flex items-center gap-2"><?= icon('check_circle', 'text-iron-red text-body-lg') ?> Assigned personal trainer</li>
@@ -142,7 +142,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
             <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text mb-2">Coaching roster</p>
             <h2 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface">Meet the <span class="text-iron-red">Trainers</span></h2>
         </div>
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6">
+        <div <?= fill_row(count($trainers), [2, 3, 5, 5]) ?>>
             <?php foreach ($trainers as $t): $src = img('user-' . $t['ID']); ?>
                 <article class="rounded-card bg-surface-container border border-outline overflow-hidden flex flex-col">
                     <div class="relative aspect-[3/4] overflow-hidden bg-surface-container-high flex items-center justify-center">
@@ -167,7 +167,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
             <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text mb-2">Training floor</p>
             <h2 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface">Our <span class="text-iron-red">Equipment</span></h2>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div <?= fill_row(count($equipment), [1, 2, 3, 5]) ?>>
             <?php foreach ($equipment as $q): $src = img(equipment_img_key($q['Name'])); ?>
                 <article class="rounded-card bg-surface-container-high border border-outline overflow-hidden relative aspect-[4/3]">
                     <?php if ($src): ?><img src="<?= e($src) ?>" alt="" loading="lazy" class="w-full h-full object-cover"><?php endif; ?>

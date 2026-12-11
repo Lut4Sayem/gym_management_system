@@ -260,7 +260,7 @@ alerts($success, $error);
     </section>
     <section class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-4">
         <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your visits</h2>
-        <dl class="flex gap-8">
+        <dl class="flex flex-wrap gap-x-8 gap-y-3">
             <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">This month</dt><dd class="font-display text-display-lg tabular-nums text-iron-red"><?= $visitsThisMonth ?></dd></div>
             <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">All time</dt><dd class="font-display text-display-lg tabular-nums"><?= count($visits) ?></dd></div>
         </dl>
@@ -277,14 +277,14 @@ alerts($success, $error);
     <section class="lg:col-span-7 <?= CARD ?> p-6 sm:p-8 flex flex-col gap-5">
         <h2 class="font-headline text-headline-sm uppercase text-on-surface">Training sessions</h2>
         <?php if ($myTrainer): $ss = substr($myTrainer['Shift_start'], 0, 5); $se = substr($myTrainer['Shift_end'], 0, 5); ?>
-            <form method="POST" action="member.php#sessions" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <form method="POST" action="member.php#sessions" class="flex flex-wrap gap-4 items-end [&>label]:flex-1 [&>label]:basis-40">
                 <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Date</span>
                     <input type="date" name="session_date" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+30 days')) ?>" class="field tabular-nums" required value="<?= e($_POST['session_date'] ?? date('Y-m-d', strtotime('+1 day'))) ?>"></label>
                 <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Time (<?= e($ss) ?>–<?= e($se) ?>)</span>
                     <input type="time" name="session_time" min="<?= e($ss) ?>" max="<?= e($se) ?>" step="1800" class="field tabular-nums" required value="<?= e($_POST['session_time'] ?? $ss) ?>"></label>
                 <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Focus (optional)</span>
                     <input type="text" name="focus" maxlength="100" class="field" placeholder="e.g. Squat form" value="<?= e($_POST['focus'] ?? '') ?>"></label>
-                <button type="submit" name="book_session" value="1" class="<?= BTN ?> sm:col-span-3"><?= icon('event_available', 'text-title-lg') ?> Book session with <?= e($trainer['Name']) ?></button>
+                <button type="submit" name="book_session" value="1" class="<?= BTN ?> basis-full"><?= icon('event_available', 'text-title-lg') ?> Book session with <?= e($trainer['Name']) ?></button>
             </form>
         <?php else: ?>
             <p class="font-body text-body-md text-on-surface-muted">Once the front desk assigns you a trainer, you can book one-to-one sessions here.</p>
@@ -318,7 +318,7 @@ alerts($success, $error);
 <section id="progress" class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-6 scroll-mt-8">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Progress</h2>
-        <dl class="flex gap-8">
+        <dl class="flex flex-wrap gap-x-8 gap-y-3">
             <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Weight</dt><dd class="font-display text-headline-lg tabular-nums"><?= $latest ? e((float) $latest['Weight']) . ' kg' : '—' ?></dd></div>
             <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">BMI</dt><dd class="font-display text-headline-lg tabular-nums text-iron-red"><?= $latest ? (bmi($latest['Height'], $latest['Weight']) ?? '—') : '—' ?></dd></div>
         </dl>
@@ -350,11 +350,11 @@ alerts($success, $error);
     </div>
     <div>
         <h3 class="font-label text-label-md uppercase tracking-widest text-iron-red-text mb-3">Membership plans</h3>
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div <?= fill_row(count($allPlans), [2, 3, 5, 5], '0.75rem') ?>>
             <?php foreach ($allPlans as $p): $mine = $plan && (int) $p['Plan_id'] === (int) $plan['Plan_id']; ?>
                 <div class="rounded-md border <?= $mine ? 'border-iron-red bg-iron-red-tint' : 'border-outline bg-surface-container-high' ?> p-4">
                     <p class="font-title text-title-md"><?= e($p['Name']) ?></p>
-                    <p class="font-display text-headline-md tabular-nums text-on-surface">৳<?= number_format((float) $p['Amount']) ?></p>
+                    <?= fit_num('৳' . number_format((float) $p['Amount']), 'text-on-surface', '32px') ?>
                     <p class="font-body text-body-sm text-on-surface-muted"><?= e($p['Duration']) ?> days<?= $mine ? ' · your plan' : '' ?></p>
                 </div>
             <?php endforeach; ?>
@@ -363,7 +363,7 @@ alerts($success, $error);
     </div>
     <div>
         <h3 class="font-label text-label-md uppercase tracking-widest text-iron-red-text mb-3">Equipment</h3>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div <?= fill_row(count($equipment), [2, 3, 5, 5], '0.75rem') ?>>
             <?php foreach ($equipment as $eq): $src = img(equipment_img_key($eq['Name']), '../../'); ?>
                 <div class="relative rounded-md overflow-hidden border border-outline bg-surface-container-high aspect-[4/3] flex items-end p-3">
                     <?php if ($src): ?><img src="<?= e($src) ?>" alt="" class="absolute inset-0 w-full h-full object-cover"><div class="absolute inset-0 bg-gradient-to-t from-surface to-transparent"></div><?php endif; ?>
