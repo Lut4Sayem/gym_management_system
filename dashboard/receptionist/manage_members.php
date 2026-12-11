@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Receptionist');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -72,9 +73,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $members = $conn->query("
     SELECT u.ID, u.Name, u.Email, u.Age, u.Gender, u.Address, m.Date_of_joining,
-           (SELECT Trainer_ID FROM trains t WHERE t.Member_ID = u.ID LIMIT 1) AS Trainer_ID
+           (SELECT Trainer_ID FROM trains t WHERE t.Member_ID = u.ID LIMIT 1) AS Trainer_ID,
+           mp.Name AS Plan_Name,
+           (SELECT DATE_ADD(MAX(r.Date_of_purchase), INTERVAL mp.Duration DAY)
+            FROM receipt r WHERE r.Member_id = u.ID AND r.Plan_id = us.Plan_ID) AS Valid_until
     FROM user u
     JOIN member m ON u.ID = m.Member_ID
+    LEFT JOIN uses us ON us.Member_ID = u.ID
+    LEFT JOIN membership_plan mp ON mp.Plan_id = us.Plan_ID
     WHERE u.User_type = 'Member'
     ORDER BY u.Name
 ");
@@ -83,80 +89,70 @@ $trainers = $conn->query("SELECT t.Trainer_ID, u.Name FROM trainer t JOIN user u
 $success = $_SESSION['success_message'] ?? '';
 $error = $_SESSION['error_message'] ?? '';
 unset($_SESSION['success_message'], $_SESSION['error_message']);
+app_start('Manage Members', 'Manage Members', current_user_name($conn));
+page_title('Member roster', 'Manage', 'Members', '<label class="relative flex items-center w-full sm:w-80">' . icon('search', 'text-iron-red absolute left-3.5 text-title-lg pointer-events-none') . '<span class="sr-only">Search members</span><input type="search" id="memberSearch" placeholder="Search name, email, trainer" class="field pl-11"></label>');
+alerts($success, $error);
+$trainerNames = array_column($trainers, 'Name', 'Trainer_ID');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Manage Members | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-    <script src="../../assets/js/script.js"></script>
-</head>
-<body class="page-with-bg">
-
-<div class="container">
-    <h2>Manage Members</h2>
-
-    <?php if ($success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-
-    <div class="card">
-        <div class="table-wrap">
-            <table class="table">
+<section class="<?= CARD ?> overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-surface-container-high border-b border-outline">
                 <tr>
-                    <th>Name</th><th>Email</th><th>Age</th><th>Gender</th><th>Address</th>
-                    <th>Trainer</th><th>Joined</th><th>Actions</th>
+                    <th scope="col" class="<?= TH ?>">Member</th><th scope="col" class="<?= TH ?>">Age</th><th scope="col" class="<?= TH ?>">Plan</th>
+                    <th scope="col" class="<?= TH ?>">Trainer</th><th scope="col" class="<?= TH ?>">Valid until</th><th scope="col" class="<?= TH ?> text-right">Actions</th>
                 </tr>
-                <?php if ($members->num_rows === 0): ?>
-                    <tr><td colspan="8">No members yet.</td></tr>
-                <?php endif; ?>
-                <?php while ($row = $members->fetch_assoc()): $f = 'f_' . $row['ID']; ?>
-                    <!-- Inputs use form="..." because a <form> can't wrap table cells. -->
-                    <tr id="row_<?= e($row['ID']) ?>">
-                        <td><input form="<?= $f ?>" type="text" name="name" class="form-control" value="<?= e($row['Name']) ?>" readonly required></td>
-                        <td><input form="<?= $f ?>" type="email" name="email" class="form-control" value="<?= e($row['Email']) ?>" readonly required></td>
-                        <td><input form="<?= $f ?>" type="number" name="age" min="0" max="120" class="form-control" value="<?= e($row['Age']) ?>" readonly></td>
-                        <td>
-                            <select form="<?= $f ?>" name="gender" class="form-control" disabled>
-                                <?php foreach (['Male', 'Female', 'Other'] as $g): ?>
-                                    <option value="<?= $g ?>" <?= $row['Gender'] === $g ? 'selected' : '' ?>><?= $g ?></option>
-                                <?php endforeach; ?>
-                            </select>
+            </thead>
+            <tbody class="divide-y divide-outline" id="memberRows">
+                <?php if ($members->num_rows === 0): ?><tr><td colspan="6" class="<?= TD ?> text-on-surface-muted">No members yet.</td></tr><?php endif; ?>
+                <?php while ($row = $members->fetch_assoc()):
+                    $id = (int) $row['ID'];
+                    $expired = $row['Valid_until'] && $row['Valid_until'] < date('Y-m-d');
+                    $trainerName = $trainerNames[$row['Trainer_ID']] ?? ''; ?>
+                    <tr class="member-row hover:bg-surface-container-high transition-colors duration-state-change" data-search="<?= e(strtolower($row['Name'] . ' ' . $row['Email'] . ' ' . $trainerName)) ?>">
+                        <td class="<?= TD ?>">
+                            <span class="flex items-center gap-3">
+                                <?= avatar($id, $row['Name']) ?>
+                                <span class="min-w-0"><span class="block font-title text-title-md text-on-surface"><?= e($row['Name']) ?></span><span class="block text-body-sm text-on-surface-muted"><?= e($row['Email']) ?></span></span>
+                            </span>
                         </td>
-                        <td><textarea form="<?= $f ?>" name="address" rows="2" class="form-control" readonly><?= e($row['Address']) ?></textarea></td>
-                        <td>
-                            <select form="<?= $f ?>" name="trainer_id" class="form-control" disabled>
-                                <option value="0">-- None --</option>
-                                <?php foreach ($trainers as $t): ?>
-                                    <option value="<?= e($t['Trainer_ID']) ?>" <?= (int) $row['Trainer_ID'] === (int) $t['Trainer_ID'] ? 'selected' : '' ?>><?= e($t['Name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                        <td class="<?= TD ?> text-on-surface-muted tabular-nums"><?= e($row['Age']) ?> · <?= e($row['Gender']) ?></td>
+                        <td class="<?= TD ?> text-on-surface"><?= e($row['Plan_Name'] ?? '—') ?></td>
+                        <td class="<?= TD ?> text-on-surface-muted"><?= e($trainerName ?: '—') ?></td>
+                        <td class="<?= TD ?>">
+                            <?php if (!$row['Valid_until']): ?><span class="text-on-surface-muted">No payment</span>
+                            <?php else: ?><span class="flex items-center gap-2 tabular-nums"><?= e(date('j M Y', strtotime($row['Valid_until']))) ?> <?= chip($expired ? 'Expired' : 'Active') ?></span><?php endif; ?>
                         </td>
-                        <td><?= e($row['Date_of_joining'] ?? 'N/A') ?></td>
-                        <td>
-                            <form id="<?= $f ?>" method="POST" onsubmit="return confirmUpdate('member')">
-                                <input type="hidden" name="update_id" value="<?= e($row['ID']) ?>">
-                                <button type="button" class="btn btn-sm btn-primary" data-role="edit" onclick="enableEdit('row_<?= e($row['ID']) ?>')">Edit</button>
-                                <button type="submit" class="btn btn-sm btn-success" data-role="save" style="display:none;">Save</button>
-                            </form>
-                            <form method="POST" onsubmit="return confirmDelete('member')">
-                                <input type="hidden" name="delete_id" value="<?= e($row['ID']) ?>">
-                                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        <td class="<?= TD ?>">
+                            <span class="flex justify-end gap-2">
+                                <button type="button" data-toggle="edit_<?= $id ?>" aria-expanded="false" class="<?= BTN_GHOST ?>"><?= icon('edit', 'text-iron-red text-body-lg') ?> Edit</button>
+                                <form method="POST" onsubmit="return confirmDelete('member')">
+                                    <input type="hidden" name="delete_id" value="<?= $id ?>">
+                                    <button type="submit" aria-label="Delete <?= e($row['Name']) ?>" class="<?= BTN_GHOST ?> px-3"><?= icon('delete', 'text-iron-red text-body-lg') ?></button>
+                                </form>
+                            </span>
+                        </td>
+                    </tr>
+                    <tr id="edit_<?= $id ?>" hidden class="bg-surface-container-high">
+                        <td colspan="6" class="px-6 py-5">
+                            <form method="POST" onsubmit="return confirmUpdate('member')" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+                                <input type="hidden" name="update_id" value="<?= $id ?>">
+                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Name</span><input type="text" name="name" class="field" value="<?= e($row['Name']) ?>" required></label>
+                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Email</span><input type="email" name="email" class="field" value="<?= e($row['Email']) ?>" required></label>
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Age</span><input type="number" name="age" min="0" max="120" class="field" value="<?= e($row['Age']) ?>"></label>
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Gender</span>
+                                    <select name="gender" class="field"><?php foreach (['Male', 'Female', 'Other'] as $g): ?><option value="<?= $g ?>" <?= $row['Gender'] === $g ? 'selected' : '' ?>><?= $g ?></option><?php endforeach; ?></select></label>
+                                <label class="flex flex-col gap-1.5 lg:col-span-3"><span class="font-label text-label-md">Address</span><input type="text" name="address" class="field" value="<?= e($row['Address']) ?>"></label>
+                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Trainer</span>
+                                    <select name="trainer_id" class="field"><option value="0">None</option><?php foreach ($trainers as $t): ?><option value="<?= e($t['Trainer_ID']) ?>" <?= (int) $row['Trainer_ID'] === (int) $t['Trainer_ID'] ? 'selected' : '' ?>><?= e($t['Name']) ?></option><?php endforeach; ?></select></label>
+                                <button type="submit" class="<?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Save</button>
                             </form>
                         </td>
                     </tr>
                 <?php endwhile; ?>
-            </table>
-        </div>
+            </tbody>
+        </table>
     </div>
-
-    <div class="navigation">
-        <a href="receptionist.php" class="btn btn-primary">Back to Dashboard</a>
-        <a href="register_member.php" class="btn btn-success">Register New Member</a>
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
-</div>
-
-</body>
-</html>
+    <p id="noMatch" hidden class="px-6 py-5 text-on-surface-muted border-t border-outline">No member matches that search.</p>
+</section>
+<?php app_end();

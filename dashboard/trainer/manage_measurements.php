@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Trainer');
 
 $trainer_id = $_SESSION['user_id'];
@@ -66,84 +67,85 @@ $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $success = $_SESSION['success_message'] ?? '';
 unset($_SESSION['success_message']);
+$latest = $rows[0] ?? null;
+$first = $rows ? $rows[count($rows) - 1] : null;
+$change = ($latest && $first && $latest !== $first) ? $latest['Weight'] - $first['Weight'] : null;
+
+app_start('Measurements', 'Measurements', current_user_name($conn));
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Measurements: <?= e($member['Name']) ?> | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-    <script src="../../assets/js/script.js"></script>
-</head>
-<body class="page-with-bg">
+<header class="<?= CARD ?> p-6 flex flex-wrap items-center justify-between gap-6">
+    <div class="flex items-center gap-5">
+        <?= avatar((int) $member['ID'], $member['Name'], 'w-20 h-20') ?>
+        <div>
+            <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text">Member progress</p>
+            <h1 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface"><?= e($member['Name']) ?></h1>
+            <p class="font-body text-body-md text-on-surface-muted"><?= e($member['Age']) ?> · <?= e($member['Gender']) ?></p>
+        </div>
+    </div>
+    <dl class="flex gap-8">
+        <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Weight</dt><dd class="font-display text-headline-lg tabular-nums"><?= $latest ? e((float) $latest['Weight']) . ' kg' : '—' ?></dd></div>
+        <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">BMI</dt><dd class="font-display text-headline-lg tabular-nums text-iron-red"><?= $latest ? (bmi($latest['Height'], $latest['Weight']) ?? '—') : '—' ?></dd></div>
+        <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Change</dt><dd class="font-display text-headline-lg tabular-nums"><?= $change === null ? '—' : sprintf('%+.1f kg', $change) ?></dd></div>
+    </dl>
+</header>
+<?php alerts($success, $error); ?>
 
-<div class="container">
-    <h2><?= e($member['Name']) ?> <span class="muted">(<?= e($member['Age']) ?>, <?= e($member['Gender']) ?>)</span></h2>
-
-    <?php if ($success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-
-    <div class="card">
-        <h3>Add Measurement</h3>
-        <form method="POST" action="<?= e($self) ?>">
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Height (cm):</label>
-                    <input type="number" step="0.01" min="50" max="272" name="height" class="form-control" required
-                           value="<?= e($_POST['height'] ?? ($rows[0]['Height'] ?? '')) ?>">
-                </div>
-                <div class="form-group">
-                    <label>Weight (kg):</label>
-                    <input type="number" step="0.01" min="20" max="400" name="weight" class="form-control" required
-                           value="<?= e($_POST['weight'] ?? '') ?>">
-                </div>
-                <div class="form-group">
-                    <label>Date:</label>
-                    <input type="date" name="date" max="<?= date('Y-m-d') ?>" class="form-control" required
-                           value="<?= e($_POST['date'] ?? date('Y-m-d')) ?>">
-                </div>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <section class="lg:col-span-8 <?= CARD ?> p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Weight trend</h2>
+        <?= weight_chart($rows) ?>
+    </section>
+    <aside class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-5">
+        <div class="flex items-center gap-2 pb-3 border-b border-outline">
+            <?= icon('add_circle', 'text-iron-red text-headline-sm') ?>
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface">Add Measurement</h2>
+        </div>
+        <form method="POST" action="<?= e($self) ?>" class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-4">
+                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Height (cm)</span>
+                    <input type="number" step="0.01" min="50" max="272" name="height" class="field tabular-nums" required value="<?= e($_POST['height'] ?? ($rows[0]['Height'] ?? '')) ?>"></label>
+                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Weight (kg)</span>
+                    <input type="number" step="0.01" min="20" max="400" name="weight" class="field tabular-nums" required value="<?= e($_POST['weight'] ?? '') ?>"></label>
             </div>
-            <button type="submit" class="btn btn-success">Save Measurement</button>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Date</span>
+                <input type="date" name="date" max="<?= date('Y-m-d') ?>" class="field tabular-nums" required value="<?= e($_POST['date'] ?? date('Y-m-d')) ?>"></label>
+            <button type="submit" class="mt-2 w-full <?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Save Measurement</button>
         </form>
-    </div>
-
-    <div class="card">
-        <h3>History</h3>
-        <?php if ($rows): ?>
-            <div class="table-wrap">
-                <table class="table">
-                    <tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>Change</th><th>BMI</th><th>Recorded by</th><th></th></tr>
-                    <?php foreach ($rows as $i => $r):
-                        $prev = $rows[$i + 1] ?? null; // list is newest first
-                        $diff = $prev ? $r['Weight'] - $prev['Weight'] : null; ?>
-                        <tr>
-                            <td><?= e($r['Date_of_measurement']) ?></td>
-                            <td><?= e($r['Height']) ?></td>
-                            <td><?= e($r['Weight']) ?></td>
-                            <td><?= $diff === null ? '—' : sprintf('%+.1f kg', $diff) ?></td>
-                            <td><?= $r['Height'] > 0 ? number_format($r['Weight'] / (($r['Height'] / 100) ** 2), 1) : '—' ?></td>
-                            <td><?= e($r['Recorded_by'] ?? '—') ?></td>
-                            <td>
-                                <form method="POST" action="<?= e($self) ?>" onsubmit="return confirmDelete('measurement')">
-                                    <input type="hidden" name="delete_id" value="<?= e($r['Measurement_ID']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            </div>
-        <?php else: ?>
-            <p>No measurements yet. Add the first one above.</p>
-        <?php endif; ?>
-    </div>
-
-    <div class="navigation">
-        <a href="trainer.php" class="btn btn-primary">Back to My Members</a>
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
+    </aside>
 </div>
 
-</body>
-</html>
+<section class="<?= CARD ?> overflow-hidden">
+    <div class="px-6 py-4 border-b border-outline flex items-center justify-between">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">History</h2>
+        <a href="trainer.php#members" class="font-label text-label-md text-iron-red-text hover:underline">Back to my members</a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-surface-container-high border-b border-outline">
+                <tr><th scope="col" class="<?= TH ?>">Date</th><th scope="col" class="<?= TH ?> text-right">Height (cm)</th><th scope="col" class="<?= TH ?> text-right">Weight (kg)</th><th scope="col" class="<?= TH ?> text-right">Change</th><th scope="col" class="<?= TH ?> text-right">BMI</th><th scope="col" class="<?= TH ?>">Recorded by</th><th scope="col" class="<?= TH ?>"><span class="sr-only">Actions</span></th></tr>
+            </thead>
+            <tbody class="divide-y divide-outline">
+                <?php if (!$rows): ?><tr><td colspan="7" class="<?= TD ?> text-on-surface-muted">No measurements yet.</td></tr><?php endif; ?>
+                <?php foreach ($rows as $i => $r):
+                    $prev = $rows[$i + 1] ?? null; // newest first
+                    $diff = $prev ? $r['Weight'] - $prev['Weight'] : null; ?>
+                    <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
+                        <td class="<?= TD ?> tabular-nums"><?= e(date('j M Y', strtotime($r['Date_of_measurement']))) ?></td>
+                        <td class="<?= TD ?> text-right tabular-nums"><?= e($r['Height']) ?></td>
+                        <td class="<?= TD ?> text-right tabular-nums font-label"><?= e($r['Weight']) ?></td>
+                        <td class="<?= TD ?> text-right tabular-nums <?= $diff > 0 ? 'text-warning' : ($diff < 0 ? 'text-success' : 'text-on-surface-muted') ?>"><?= $diff === null ? '—' : sprintf('%+.1f kg', $diff) ?></td>
+                        <td class="<?= TD ?> text-right tabular-nums text-iron-red-text"><?= bmi($r['Height'], $r['Weight']) ?? '—' ?></td>
+                        <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Recorded_by'] ?? '—') ?></td>
+                        <td class="<?= TD ?> text-right">
+                            <form method="POST" action="<?= e($self) ?>" onsubmit="return confirmDelete('measurement')">
+                                <input type="hidden" name="delete_id" value="<?= e($r['Measurement_ID']) ?>">
+                                <button type="submit" aria-label="Delete measurement" class="<?= BTN_GHOST ?> px-3"><?= icon('delete', 'text-iron-red text-body-lg') ?></button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+<?php app_end();

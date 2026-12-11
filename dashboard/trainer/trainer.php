@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Trainer');
 
 $trainer_id = $_SESSION['user_id'];
@@ -35,57 +36,48 @@ $stmt = $conn->prepare("
 $stmt->bind_param("i", $trainer_id);
 $stmt->execute();
 $members = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+app_start('Trainer Dashboard', 'Dashboard', $trainer['Name']);
+banner('banner-trainer', 'Coaching floor · ' . date('l, j F Y'), 'Welcome back,', explode(' ', trim($trainer['Name']))[0]);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Trainer Dashboard | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-</head>
-<body class="page-with-bg">
+<section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <article class="rounded-card bg-iron-red text-on-primary p-6 flex flex-col gap-2">
+        <span class="font-label text-label-md uppercase flex items-center justify-between">Your shift <?= icon('schedule', 'text-headline-sm') ?></span>
+        <p class="font-display text-display-lg tabular-nums"><?= e(substr($trainer['Shift_start'], 0, 5)) ?>–<?= e(substr($trainer['Shift_end'], 0, 5)) ?></p>
+    </article>
+    <article class="<?= CARD ?> p-6 flex flex-col gap-2">
+        <span class="font-label text-label-md uppercase text-on-surface-muted flex items-center justify-between">Hourly rate <?= icon('payments', 'text-iron-red text-headline-sm') ?></span>
+        <p class="font-display text-display-lg tabular-nums">৳<?= number_format((float) $trainer['Hourly_wage']) ?></p>
+    </article>
+    <article class="<?= CARD ?> p-6 flex flex-col gap-2">
+        <span class="font-label text-label-md uppercase text-on-surface-muted flex items-center justify-between">Assigned members <?= icon('groups', 'text-iron-red text-headline-sm') ?></span>
+        <p class="font-display text-display-lg tabular-nums"><?= count($members) ?></p>
+    </article>
+</section>
 
-<div class="container">
-    <h2>Welcome, <?= e($trainer['Name']) ?>!</h2>
-
-    <div class="card">
-        <h3>Your Shift</h3>
-        <p>
-            <?= e(substr($trainer['Shift_start'], 0, 5)) ?> – <?= e(substr($trainer['Shift_end'], 0, 5)) ?>
-            · ৳<?= number_format((float) $trainer['Hourly_wage'], 2) ?>/hour
-            · <?= count($members) ?> assigned member<?= count($members) === 1 ? '' : 's' ?>
-        </p>
+<section id="members" class="flex flex-col gap-5 scroll-mt-8">
+    <h2 class="font-headline text-headline-md uppercase text-on-surface">My <span class="text-iron-red">Members</span></h2>
+    <?php if (!$members): ?>
+        <p class="<?= CARD ?> p-6 text-on-surface-muted">No members are assigned to you yet. The front desk assigns members to trainers.</p>
+    <?php endif; ?>
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+        <?php foreach ($members as $m): $b = bmi($m['Height'], $m['Weight']); ?>
+            <article class="<?= CARD ?> p-6 flex flex-col gap-5">
+                <div class="flex items-center gap-4">
+                    <?= avatar((int) $m['ID'], $m['Name'], 'w-14 h-14') ?>
+                    <div class="min-w-0">
+                        <h3 class="font-headline text-headline-sm uppercase text-on-surface"><?= e($m['Name']) ?></h3>
+                        <p class="font-body text-body-sm text-on-surface-muted"><?= e($m['Age']) ?> · <?= e($m['Gender']) ?></p>
+                    </div>
+                </div>
+                <dl class="grid grid-cols-3 gap-3 py-4 border-y border-outline">
+                    <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Height</dt><dd class="font-title text-title-lg tabular-nums"><?= $m['Height'] ? e((float) $m['Height']) : '—' ?></dd></div>
+                    <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Weight</dt><dd class="font-title text-title-lg tabular-nums"><?= $m['Weight'] ? e((float) $m['Weight']) : '—' ?></dd></div>
+                    <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">BMI</dt><dd class="font-title text-title-lg tabular-nums text-iron-red-text"><?= $b ?? '—' ?></dd></div>
+                </dl>
+                <p class="font-body text-body-sm text-on-surface-muted -mt-2">Last measured: <?= $m['Date_of_measurement'] ? e(date('j M Y', strtotime($m['Date_of_measurement']))) : 'never' ?></p>
+                <a href="manage_measurements.php?member_id=<?= e($m['ID']) ?>" class="<?= BTN ?> w-full py-2.5"><?= icon('monitoring', 'text-title-lg') ?> Measurements</a>
+            </article>
+        <?php endforeach; ?>
     </div>
-
-    <div class="card">
-        <h3>Your Members</h3>
-        <?php if ($members): ?>
-            <div class="table-wrap">
-                <table class="table">
-                    <tr><th>Name</th><th>Age</th><th>Gender</th><th>Latest Height (cm)</th><th>Latest Weight (kg)</th><th>Last Measured</th><th></th></tr>
-                    <?php foreach ($members as $m): ?>
-                        <tr>
-                            <td><?= e($m['Name']) ?></td>
-                            <td><?= e($m['Age']) ?></td>
-                            <td><?= e($m['Gender']) ?></td>
-                            <td><?= e($m['Height'] ?? '—') ?></td>
-                            <td><?= e($m['Weight'] ?? '—') ?></td>
-                            <td><?= e($m['Date_of_measurement'] ?? 'Never') ?></td>
-                            <td><a href="manage_measurements.php?member_id=<?= e($m['ID']) ?>" class="btn btn-sm btn-primary">Measurements</a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            </div>
-        <?php else: ?>
-            <p>No members are assigned to you yet. The front desk assigns members to trainers.</p>
-        <?php endif; ?>
-    </div>
-
-    <div class="navigation">
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
-</div>
-
-</body>
-</html>
+</section>
+<?php app_end();

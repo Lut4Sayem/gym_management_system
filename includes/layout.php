@@ -59,7 +59,7 @@ const NAV = [
     'Trainer' => [
         ['dashboard', 'Dashboard', 'trainer.php'],
         ['groups', 'My Members', 'trainer.php#members'],
-        ['monitoring', 'Measurements', 'manage_measurements.php'],
+        ['monitoring', 'Measurements', 'trainer.php#members'],
     ],
     'Member' => [
         ['dashboard', 'Dashboard', 'member.php'],
@@ -155,4 +155,73 @@ function alerts(string $success = '', string $error = ''): void
 {
     if ($success) echo '<div role="status" class="rounded-card border border-success/40 bg-success-container text-on-success-container px-5 py-3 font-body text-body-md">' . e($success) . '</div>';
     if ($error) echo '<div role="alert" class="rounded-card border border-iron-red/40 bg-iron-red-tint text-iron-red-text px-5 py-3 font-body text-body-md">' . e($error) . '</div>';
+}
+
+// Name of the logged-in user, for the sidebar card.
+function current_user_name(mysqli $conn): string
+{
+    $stmt = $conn->prepare("SELECT Name FROM user WHERE ID = ?");
+    $stmt->bind_param("i", $_SESSION['user_id']);
+    $stmt->execute();
+    return (string) ($stmt->get_result()->fetch_row()[0] ?? '');
+}
+
+// Plain page title for the inner (non-dashboard) pages, with an optional element on the right.
+function page_title(string $eyebrow, string $before, string $red, string $right = ''): void
+{ ?>
+    <header class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text mb-1"><?= e($eyebrow) ?></p>
+            <h1 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface"><?= e($before) ?> <span class="text-iron-red"><?= e($red) ?></span></h1>
+        </div>
+        <?= $right ?>
+    </header>
+<?php }
+
+function pill(string $text): string
+{
+    return '<span class="inline-flex items-center gap-2 rounded-full bg-surface-container border border-outline px-4 py-2 font-label text-label-md text-on-surface tabular-nums">' . e($text) . '</span>';
+}
+
+// Button styles used everywhere.
+const BTN = 'inline-flex items-center justify-center gap-2 rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-3 font-label text-label-lg transition-colors duration-state-change';
+const BTN_GHOST = 'inline-flex items-center justify-center gap-1.5 rounded-full bg-surface-container-high hover:bg-outline text-on-surface border border-outline-strong px-4 py-2 font-label text-label-md transition-colors duration-state-change';
+const CARD = 'rounded-card bg-surface-container border border-outline';
+const TH = 'px-6 py-3 text-on-surface-muted uppercase font-label text-label-md';
+const TD = 'px-6 py-4 text-body-md';
+
+// Inline SVG line chart of weight over time. $rows: newest first, with Weight and Date_of_measurement.
+function weight_chart(array $rows): string
+{
+    $pts = array_reverse(array_values(array_filter($rows, fn($r) => $r['Weight'] > 0)));
+    if (count($pts) < 2) {
+        return '<p class="font-body text-body-md text-on-surface-muted py-10 text-center">The chart appears after two measurements.</p>';
+    }
+    $w = 640; $h = 220; $pad = 28;
+    $ws = array_map(fn($r) => (float) $r['Weight'], $pts);
+    $min = min($ws) - 1; $max = max($ws) + 1;
+    $n = count($pts) - 1;
+    $xy = [];
+    foreach ($ws as $i => $v) {
+        $xy[] = [$pad + $i * ($w - 2 * $pad) / $n, $h - $pad - ($v - $min) / ($max - $min) * ($h - 2 * $pad)];
+    }
+    $line = implode(' ', array_map(fn($p) => round($p[0], 1) . ',' . round($p[1], 1), $xy));
+    $area = $line . ' ' . round(end($xy)[0], 1) . ',' . ($h - $pad) . ' ' . $pad . ',' . ($h - $pad);
+    $label = 'Weight from ' . $ws[0] . ' kg to ' . end($ws) . ' kg over ' . count($pts) . ' measurements';
+    $svg = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" class="w-full h-auto" role="img" aria-label="' . e($label) . '">'
+        . '<defs><linearGradient id="wArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5241B" stop-opacity=".35"/><stop offset="1" stop-color="#E5241B" stop-opacity="0"/></linearGradient></defs>'
+        . '<line x1="' . $pad . '" y1="' . ($h - $pad) . '" x2="' . ($w - $pad) . '" y2="' . ($h - $pad) . '" stroke="#26262A"/>'
+        . '<polygon points="' . $area . '" fill="url(#wArea)"/>'
+        . '<polyline points="' . $line . '" fill="none" stroke="#E5241B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+    foreach ($xy as $i => [$x, $y]) {
+        $svg .= '<circle cx="' . round($x, 1) . '" cy="' . round($y, 1) . '" r="4.5" fill="#0B0B0C" stroke="#E5241B" stroke-width="2.5"/>'
+            . '<text x="' . round($x, 1) . '" y="' . round($y - 12, 1) . '" fill="#F2F2F3" font-size="12" text-anchor="middle" font-family="Barlow">' . e($ws[$i]) . '</text>'
+            . '<text x="' . round($x, 1) . '" y="' . ($h - 8) . '" fill="#A1A1AA" font-size="11" text-anchor="middle" font-family="Barlow">' . e(date('j M', strtotime($pts[$i]['Date_of_measurement']))) . '</text>';
+    }
+    return $svg . '</svg>';
+}
+
+function bmi($height, $weight): ?float
+{
+    return $height > 0 && $weight > 0 ? round($weight / (($height / 100) ** 2), 1) : null;
 }

@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Member');
 
 $user_id = $_SESSION['user_id'];
@@ -64,7 +65,7 @@ $stmt->execute();
 $plan = $stmt->get_result()->fetch_assoc();
 
 $stmt = $conn->prepare("
-    SELECT u.Name, t.Shift_start, t.Shift_end
+    SELECT t.Trainer_ID, u.Name, t.Shift_start, t.Shift_end
     FROM trains tr JOIN trainer t ON t.Trainer_ID = tr.Trainer_ID JOIN user u ON u.ID = t.Trainer_ID
     WHERE tr.Member_ID = ? LIMIT 1
 ");
@@ -79,104 +80,108 @@ $measurements = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $success = $_SESSION['success_message'] ?? '';
 unset($_SESSION['success_message']);
+$expired = $plan && $plan['Valid_until'] && $plan['Valid_until'] < date('Y-m-d');
+$latest = $measurements[0] ?? null;
+
+app_start('My Dashboard', 'Dashboard', $user['Name']);
+banner('banner-member', 'Member portal · ' . date('l, j F Y'), 'Welcome back,', explode(' ', trim($user['Name']))[0]);
+alerts($success, $error);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Member Dashboard | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-    <script src="../../assets/js/script.js"></script>
-</head>
-<body class="page-with-bg">
-
-<div class="container">
-    <h2>Welcome, <?= e($user['Name']) ?>!</h2>
-
-    <?php if ($success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-
-    <div class="card">
-        <h3>Your Membership</h3>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <section id="plan" class="lg:col-span-7 <?= CARD ?> p-6 sm:p-8 flex flex-col gap-6 scroll-mt-8">
+        <div class="flex items-center justify-between gap-3">
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Membership</h2>
+            <?php if ($plan && $plan['Valid_until']): ?><?= chip($expired ? 'Expired' : 'Active') ?><?php endif; ?>
+        </div>
         <?php if ($plan): ?>
-            <div class="table-wrap">
-                <table class="table">
-                    <tr><th>Plan</th><td><?= e($plan['Name']) ?> (<?= e($plan['Duration']) ?> days, ৳<?= number_format((float) $plan['Amount'], 2) ?>)</td></tr>
-                    <tr><th>Last payment</th><td><?= e($plan['Last_paid'] ?? 'No receipt on file') ?></td></tr>
-                    <?php if ($plan['Valid_until']): ?>
-                        <tr><th>Valid until</th><td>
-                            <?= e($plan['Valid_until']) ?>
-                            <?php if ($plan['Valid_until'] < date('Y-m-d')): ?><strong style="color:#dc3545;">(expired — please renew at the front desk)</strong><?php endif; ?>
-                        </td></tr>
-                    <?php endif; ?>
-                    <tr><th>Trainer</th><td>
-                        <?= $trainer ? e($trainer['Name']) . ' (' . e(substr($trainer['Shift_start'], 0, 5)) . '–' . e(substr($trainer['Shift_end'], 0, 5)) . ')' : 'Not assigned yet' ?>
-                    </td></tr>
-                    <tr><th>Member since</th><td><?= e($user['Date_of_joining']) ?></td></tr>
-                </table>
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <p class="font-display text-display-lg uppercase text-on-surface"><?= e($plan['Name']) ?></p>
+                    <p class="font-body text-body-md text-on-surface-muted tabular-nums"><?= e($plan['Duration']) ?> days · ৳<?= number_format((float) $plan['Amount']) ?></p>
+                </div>
+                <?php if ($expired): ?>
+                    <p class="rounded-full bg-iron-red-tint text-iron-red-text px-4 py-2 font-label text-label-md flex items-center gap-2"><?= icon('error', 'text-body-lg') ?> Expired, renew at the front desk</p>
+                <?php endif; ?>
             </div>
+            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-outline">
+                <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Last payment</dt><dd class="font-title text-title-lg tabular-nums"><?= $plan['Last_paid'] ? e(date('j M Y', strtotime($plan['Last_paid']))) : 'No receipt on file' ?></dd></div>
+                <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Valid until</dt><dd class="font-title text-title-lg tabular-nums <?= $expired ? 'text-iron-red-text' : '' ?>"><?= $plan['Valid_until'] ? e(date('j M Y', strtotime($plan['Valid_until']))) : '—' ?></dd></div>
+                <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Member since</dt><dd class="font-title text-title-lg tabular-nums"><?= e(date('j M Y', strtotime($user['Date_of_joining']))) ?></dd></div>
+            </dl>
         <?php else: ?>
-            <p>You don't have a membership plan yet. Visit the front desk to sign up.</p>
+            <p class="font-body text-body-md text-on-surface-muted">You don't have a membership plan yet. Visit the front desk to sign up.</p>
         <?php endif; ?>
-    </div>
+    </section>
 
-    <div class="card" id="profile">
-        <h3>Your Information</h3>
-        <form method="POST" onsubmit="return confirmUpdate('profile')">
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Email:</label>
-                    <input type="email" name="email" class="form-control" value="<?= e($user['Email']) ?>" readonly required>
-                </div>
-                <div class="form-group">
-                    <label>Age:</label>
-                    <input type="number" name="age" min="12" max="120" class="form-control" value="<?= e($user['Age']) ?>" readonly required>
-                </div>
-                <div class="form-group">
-                    <label>Gender:</label>
-                    <input type="text" class="form-control" value="<?= e($user['Gender']) ?>" disabled>
-                </div>
-                <div class="form-group">
-                    <label>New password (leave blank to keep):</label>
-                    <input type="password" name="new_password" minlength="6" class="form-control" autocomplete="new-password" readonly>
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Address:</label>
-                <textarea name="address" rows="2" class="form-control" readonly><?= e($user['Address']) ?></textarea>
-            </div>
-            <button type="button" class="btn btn-primary" data-role="edit" onclick="enableEdit('profile')">Edit</button>
-            <button type="submit" name="update" class="btn btn-success" data-role="save" style="display: none;">Save</button>
-        </form>
-    </div>
-
-    <div class="card">
-        <h3>Your Progress</h3>
-        <?php if ($measurements): ?>
-            <div class="table-wrap">
-                <table class="table">
-                    <tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>BMI</th></tr>
-                    <?php foreach ($measurements as $m): ?>
-                        <tr>
-                            <td><?= e($m['Date_of_measurement']) ?></td>
-                            <td><?= e($m['Height']) ?></td>
-                            <td><?= e($m['Weight']) ?></td>
-                            <td><?= $m['Height'] > 0 ? number_format($m['Weight'] / (($m['Height'] / 100) ** 2), 1) : '—' ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            </div>
-            <p class="muted">Your trainer records these. Ask them if something looks wrong.</p>
-        <?php else: ?>
-            <p>No measurements recorded yet.</p>
+    <section class="lg:col-span-5 relative rounded-card overflow-hidden border border-outline bg-surface-container min-h-[260px] flex flex-col justify-end p-6">
+        <?php $tsrc = $trainer ? img('user-' . $trainer['Trainer_ID'], '../../') : null;
+        if ($tsrc): ?>
+            <img src="<?= e($tsrc) ?>" alt="" class="absolute inset-0 w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/60 to-transparent"></div>
         <?php endif; ?>
-    </div>
-
-    <div class="navigation">
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
+        <div class="relative z-10 flex flex-col gap-1">
+            <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text">Your trainer</p>
+            <?php if ($trainer): ?>
+                <h2 class="font-display text-headline-lg uppercase text-on-surface"><?= e($trainer['Name']) ?></h2>
+                <p class="font-body text-body-md text-on-surface-muted tabular-nums flex items-center gap-1.5"><?= icon('schedule', 'text-iron-red text-body-lg') ?> <?= e(substr($trainer['Shift_start'], 0, 5)) ?>–<?= e(substr($trainer['Shift_end'], 0, 5)) ?></p>
+            <?php else: ?>
+                <h2 class="font-display text-headline-lg uppercase text-on-surface">Not assigned yet</h2>
+                <p class="font-body text-body-md text-on-surface-muted">Ask the front desk to pair you with a coach.</p>
+            <?php endif; ?>
+        </div>
+    </section>
 </div>
 
-</body>
-</html>
+<section id="progress" class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-6 scroll-mt-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Progress</h2>
+        <dl class="flex gap-8">
+            <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Weight</dt><dd class="font-display text-headline-lg tabular-nums"><?= $latest ? e((float) $latest['Weight']) . ' kg' : '—' ?></dd></div>
+            <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">BMI</dt><dd class="font-display text-headline-lg tabular-nums text-iron-red"><?= $latest ? (bmi($latest['Height'], $latest['Weight']) ?? '—') : '—' ?></dd></div>
+        </dl>
+    </div>
+    <?php if ($measurements): ?>
+        <?= weight_chart($measurements) ?>
+        <div class="overflow-x-auto rounded-md border border-outline">
+            <table class="w-full text-left">
+                <thead class="bg-surface-container-high border-b border-outline">
+                    <tr><th scope="col" class="<?= TH ?>">Date</th><th scope="col" class="<?= TH ?> text-right">Height (cm)</th><th scope="col" class="<?= TH ?> text-right">Weight (kg)</th><th scope="col" class="<?= TH ?> text-right">BMI</th></tr>
+                </thead>
+                <tbody class="divide-y divide-outline">
+                    <?php foreach ($measurements as $m): ?>
+                        <tr><td class="<?= TD ?> tabular-nums"><?= e(date('j M Y', strtotime($m['Date_of_measurement']))) ?></td><td class="<?= TD ?> text-right tabular-nums"><?= e($m['Height']) ?></td><td class="<?= TD ?> text-right tabular-nums"><?= e($m['Weight']) ?></td><td class="<?= TD ?> text-right tabular-nums text-iron-red-text"><?= bmi($m['Height'], $m['Weight']) ?? '—' ?></td></tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <p class="font-body text-body-sm text-on-surface-muted">Your trainer records these. Ask them if something looks wrong.</p>
+    <?php else: ?>
+        <p class="font-body text-body-md text-on-surface-muted">No measurements recorded yet.</p>
+    <?php endif; ?>
+</section>
+
+<section id="profile" class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-5 scroll-mt-8">
+    <div class="flex items-center gap-4">
+        <?= avatar((int) $user_id, $user['Name'], 'w-14 h-14') ?>
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Information</h2>
+    </div>
+    <form method="POST" onsubmit="return confirmUpdate('profile')" class="flex flex-col gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Email</span>
+                <input type="email" name="email" class="field" value="<?= e($user['Email']) ?>" readonly required></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Age</span>
+                <input type="number" name="age" min="12" max="120" class="field" value="<?= e($user['Age']) ?>" readonly required></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Gender</span>
+                <input type="text" class="field" value="<?= e($user['Gender']) ?>" disabled></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">New password (blank keeps it)</span>
+                <input type="password" name="new_password" minlength="6" class="field" autocomplete="new-password" readonly></label>
+        </div>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface-muted">Address</span>
+            <textarea name="address" rows="2" class="field" readonly><?= e($user['Address']) ?></textarea></label>
+        <div class="flex gap-3">
+            <button type="button" data-role="edit" onclick="enableEdit('profile')" class="<?= BTN ?>"><?= icon('edit', 'text-title-lg') ?> Edit</button>
+            <button type="submit" name="update" data-role="save" style="display: none;" class="<?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Save</button>
+        </div>
+    </form>
+</section>
+<?php app_end();

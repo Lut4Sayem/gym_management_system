@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Receptionist');
 
 $error = '';
@@ -44,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $conn->commit();
             $_SESSION['success_message'] = "Member registered. Now generate their first receipt.";
-            header("Location: generate_receipts.php?member_id=" . $member_id);
+            header("Location: generate_receipts.php?member_id=" . $member_id . "&plan_id=" . (int) ($_POST['plan_id'] ?? 0));
             exit();
         } catch (mysqli_sql_exception $ex) {
             $conn->rollback();
@@ -55,75 +56,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $trainers = $conn->query("SELECT t.Trainer_ID, u.Name FROM trainer t JOIN user u ON u.ID = t.Trainer_ID ORDER BY u.Name");
 $old = fn($key) => e($_POST[$key] ?? '');
+$trainerRows = $conn->query("SELECT t.Trainer_ID, u.Name, t.Shift_start, t.Shift_end FROM trainer t JOIN user u ON u.ID = t.Trainer_ID ORDER BY t.Shift_start, u.Name")->fetch_all(MYSQLI_ASSOC);
+$planRows = $conn->query("SELECT Plan_id, Name, Duration, Amount FROM membership_plan ORDER BY Duration")->fetch_all(MYSQLI_ASSOC);
+$pickedTrainer = (int) ($_POST['trainer_id'] ?? 0);
+$pickedPlan = (int) ($_POST['plan_id'] ?? 0);
+
+app_start('Register Member', 'Register Member', current_user_name($conn));
+page_title('Front desk onboarding', 'Register', 'Member');
+alerts('', $error);
+// Picked cards get the red border via :has(); the radios stay real inputs for keyboard and screen readers.
+$cardPick = 'cursor-pointer rounded-card bg-surface-container-high border border-outline p-4 flex has-[:checked]:border-iron-red has-[:checked]:bg-iron-red-tint has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-iron-red transition-colors duration-state-change';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Register Member | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-</head>
-<body class="page-with-bg">
+<form method="POST" class="flex flex-col gap-6">
+    <section class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-5">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Member Details</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Name</span>
+                <input type="text" name="name" class="field" value="<?= $old('name') ?>" placeholder="e.g. Rafiqul Islam" required></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Email</span>
+                <input type="email" name="email" class="field" value="<?= $old('email') ?>" placeholder="name@example.com" required></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Password</span>
+                <input type="password" name="password" minlength="6" class="field" placeholder="At least 6 characters" required autocomplete="new-password"></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Age</span>
+                <input type="number" name="age" min="12" max="120" class="field tabular-nums" value="<?= $old('age') ?>" required></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Gender</span>
+                <select name="gender" class="field" required>
+                    <option value="">Select</option>
+                    <?php foreach (['Male', 'Female', 'Other'] as $g): ?>
+                        <option value="<?= $g ?>" <?= ($_POST['gender'] ?? '') === $g ? 'selected' : '' ?>><?= $g ?></option>
+                    <?php endforeach; ?>
+                </select></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Address</span>
+                <input type="text" name="address" class="field" value="<?= $old('address') ?>" placeholder="Banani, Dhaka" required></label>
+        </div>
+    </section>
 
-<div class="container">
-    <h2>Register New Member</h2>
+    <section class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-5">
+        <div>
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface">Membership Plan</h2>
+            <p class="font-body text-body-sm text-on-surface-muted">Pre-fills the first receipt on the next step.</p>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <?php foreach ($planRows as $p): ?>
+                <label class="<?= $cardPick ?> flex-col gap-1">
+                    <input type="radio" name="plan_id" value="<?= e($p['Plan_id']) ?>" class="sr-only" <?= $pickedPlan === (int) $p['Plan_id'] ? 'checked' : '' ?>>
+                    <span class="font-headline text-headline-sm uppercase text-on-surface"><?= e($p['Name']) ?></span>
+                    <span class="font-body text-body-sm text-on-surface-muted tabular-nums"><?= e($p['Duration']) ?> days</span>
+                    <span class="font-display text-headline-lg text-iron-red tabular-nums">৳<?= number_format((float) $p['Amount']) ?></span>
+                </label>
+            <?php endforeach; ?>
+        </div>
+    </section>
 
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+    <section class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-5">
+        <div>
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface">Assign Trainer</h2>
+            <p class="font-body text-body-sm text-on-surface-muted">Optional. You can change it later in Manage Members.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+            <label class="<?= $cardPick ?> flex-col items-center justify-center gap-2 text-center">
+                <input type="radio" name="trainer_id" value="0" class="sr-only" <?= $pickedTrainer === 0 ? 'checked' : '' ?>>
+                <span class="w-16 h-16 rounded-full bg-surface-container border border-outline inline-flex items-center justify-center"><?= icon('person_off', 'text-on-surface-muted text-headline-sm') ?></span>
+                <span class="font-title text-title-md text-on-surface">No trainer</span>
+            </label>
+            <?php foreach ($trainerRows as $t): ?>
+                <label class="<?= $cardPick ?> flex-col items-center gap-2 text-center">
+                    <input type="radio" name="trainer_id" value="<?= e($t['Trainer_ID']) ?>" class="sr-only" <?= $pickedTrainer === (int) $t['Trainer_ID'] ? 'checked' : '' ?>>
+                    <?= avatar((int) $t['Trainer_ID'], $t['Name'], 'w-16 h-16') ?>
+                    <span class="font-title text-title-md text-on-surface"><?= e($t['Name']) ?></span>
+                    <span class="font-body text-body-sm text-iron-red-text tabular-nums"><?= e(substr($t['Shift_start'], 0, 5)) ?>–<?= e(substr($t['Shift_end'], 0, 5)) ?></span>
+                </label>
+            <?php endforeach; ?>
+        </div>
+    </section>
 
-    <div class="card">
-        <form method="POST">
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Name:</label>
-                    <input type="text" name="name" class="form-control" value="<?= $old('name') ?>" required>
-                </div>
-                <div class="form-group">
-                    <label>Email:</label>
-                    <input type="email" name="email" class="form-control" value="<?= $old('email') ?>" required>
-                </div>
-                <div class="form-group">
-                    <label>Age:</label>
-                    <input type="number" name="age" min="12" max="120" class="form-control" value="<?= $old('age') ?>" required>
-                </div>
-                <div class="form-group">
-                    <label>Gender:</label>
-                    <select name="gender" class="form-control" required>
-                        <option value="">-- Select --</option>
-                        <?php foreach (['Male', 'Female', 'Other'] as $g): ?>
-                            <option value="<?= $g ?>" <?= ($_POST['gender'] ?? '') === $g ? 'selected' : '' ?>><?= $g ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Assign Trainer (optional):</label>
-                    <select name="trainer_id" class="form-control">
-                        <option value="0">-- None --</option>
-                        <?php while ($t = $trainers->fetch_assoc()): ?>
-                            <option value="<?= e($t['Trainer_ID']) ?>" <?= (int) ($_POST['trainer_id'] ?? 0) === (int) $t['Trainer_ID'] ? 'selected' : '' ?>>
-                                <?= e($t['Name']) ?>
-                            </option>
-                        <?php endwhile; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Password:</label>
-                    <input type="password" name="password" minlength="6" class="form-control" required>
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Address:</label>
-                <textarea name="address" rows="2" class="form-control" required><?= $old('address') ?></textarea>
-            </div>
-            <button type="submit" class="btn btn-success">Register Member</button>
-        </form>
+    <div class="flex flex-wrap gap-3 justify-end">
+        <a href="receptionist.php" class="<?= BTN_GHOST ?> px-6 py-3">Cancel</a>
+        <button type="submit" class="<?= BTN ?>"><?= icon('person_add', 'text-title-lg') ?> Register Member</button>
     </div>
-
-    <div class="navigation">
-        <a href="receptionist.php" class="btn btn-primary">Back to Dashboard</a>
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
-</div>
-
-</body>
-</html>
+</form>
+<?php app_end();
