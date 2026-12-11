@@ -43,6 +43,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute();
             }
 
+            $enquiry_id = (int) ($_POST['enquiry_id'] ?? 0);
+            if ($enquiry_id > 0) {
+                $stmt = $conn->prepare("UPDATE enquiry SET Status = 'Joined' WHERE Enquiry_ID = ?");
+                $stmt->bind_param("i", $enquiry_id);
+                $stmt->execute();
+            }
+
             $conn->commit();
             $_SESSION['success_message'] = "Member registered. Now generate their first receipt.";
             header("Location: generate_receipts.php?member_id=" . $member_id . "&plan_id=" . (int) ($_POST['plan_id'] ?? 0));
@@ -55,11 +62,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $trainers = $conn->query("SELECT t.Trainer_ID, u.Name FROM trainer t JOIN user u ON u.ID = t.Trainer_ID ORDER BY u.Name");
-$old = fn($key) => e($_POST[$key] ?? '');
+// Coming from an enquiry: start with what the visitor typed on the website.
+$prefill = [];
+$enquiry_id = (int) ($_POST['enquiry_id'] ?? $_GET['enquiry'] ?? 0);
+if ($enquiry_id > 0) {
+    $stmt = $conn->prepare("SELECT Name AS name, Email AS email, Plan_id AS plan_id FROM enquiry WHERE Enquiry_ID = ?");
+    $stmt->bind_param("i", $enquiry_id);
+    $stmt->execute();
+    $prefill = $stmt->get_result()->fetch_assoc() ?? [];
+}
+$old = fn($key) => e($_POST[$key] ?? $prefill[$key] ?? '');
 $trainerRows = $conn->query("SELECT t.Trainer_ID, u.Name, t.Shift_start, t.Shift_end FROM trainer t JOIN user u ON u.ID = t.Trainer_ID ORDER BY t.Shift_start, u.Name")->fetch_all(MYSQLI_ASSOC);
 $planRows = $conn->query("SELECT Plan_id, Name, Duration, Amount FROM membership_plan ORDER BY Duration")->fetch_all(MYSQLI_ASSOC);
 $pickedTrainer = (int) ($_POST['trainer_id'] ?? 0);
-$pickedPlan = (int) ($_POST['plan_id'] ?? 0);
+$pickedPlan = (int) ($_POST['plan_id'] ?? $prefill['plan_id'] ?? 0);
 
 app_start('Register Member', 'Register Member', current_user_name($conn));
 page_title('Front desk onboarding', 'Register', 'Member');
@@ -68,6 +84,7 @@ alerts('', $error);
 $cardPick = 'cursor-pointer rounded-card bg-surface-container-high border border-outline p-4 flex has-[:checked]:border-iron-red has-[:checked]:bg-iron-red-tint has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-iron-red transition-colors duration-state-change';
 ?>
 <form method="POST" class="flex flex-col gap-6">
+    <?php if ($enquiry_id > 0): ?><input type="hidden" name="enquiry_id" value="<?= $enquiry_id ?>"><?php endif; ?>
     <section class="<?= CARD ?> p-6 sm:p-8 flex flex-col gap-5">
         <h2 class="font-headline text-headline-sm uppercase text-on-surface">Member Details</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

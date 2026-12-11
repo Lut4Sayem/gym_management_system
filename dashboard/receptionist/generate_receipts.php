@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $conn->commit();
             $_SESSION['success_message'] = "Receipt #$receipt_no generated.";
-            header('Location: generate_receipts.php');
+            header('Location: receipt.php?no=' . $receipt_no);
             exit();
         } catch (mysqli_sql_exception $ex) {
             $conn->rollback();
@@ -51,16 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $members = $conn->query("SELECT u.ID, u.Name, u.Email FROM user u JOIN member m ON m.Member_ID = u.ID ORDER BY u.Name");
 $plans = $conn->query("SELECT Plan_id, Name, Duration, Amount FROM membership_plan ORDER BY Duration");
-$receipts = $conn->query("
-    SELECT r.Receipt_no, u.Name AS Member_Name, mp.Name AS Plan_Name, r.Amount_paid,
-           r.Date_of_purchase, r.Date_of_creation, g.Name AS Issued_By
-    FROM receipt r
-    JOIN user u ON r.Member_id = u.ID
-    JOIN membership_plan mp ON r.Plan_id = mp.Plan_id
-    LEFT JOIN user g ON r.Generated_by = g.ID
-    ORDER BY r.Receipt_no DESC
-    LIMIT 50
-");
+$receipts = $conn->query(RECEIPTS_SQL . " ORDER BY r.Receipt_no DESC LIMIT 10")->fetch_all(MYSQLI_ASSOC);
 
 $selected_member = (int) ($_POST['member_id'] ?? $_GET['member_id'] ?? 0);
 $selected_plan = (int) ($_POST['plan_id'] ?? $_GET['plan_id'] ?? 0);
@@ -149,27 +140,10 @@ alerts($success, $error);
 </div>
 
 <section class="<?= CARD ?> overflow-hidden">
-    <div class="px-6 py-4 border-b border-outline"><h2 class="font-headline text-headline-sm uppercase text-on-surface">Recent Receipts</h2></div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-left">
-            <thead class="bg-surface-container-high border-b border-outline">
-                <tr><th scope="col" class="<?= TH ?>">Receipt #</th><th scope="col" class="<?= TH ?>">Member</th><th scope="col" class="<?= TH ?>">Plan</th><th scope="col" class="<?= TH ?> text-right">Amount</th><th scope="col" class="<?= TH ?>">Purchased</th><th scope="col" class="<?= TH ?>">Created</th><th scope="col" class="<?= TH ?>">Issued by</th></tr>
-            </thead>
-            <tbody class="divide-y divide-outline">
-                <?php if ($receipts->num_rows === 0): ?><tr><td colspan="7" class="<?= TD ?> text-on-surface-muted">No receipts yet.</td></tr><?php endif; ?>
-                <?php while ($r = $receipts->fetch_assoc()): ?>
-                    <tr class="hover:bg-surface-container-high transition-colors duration-state-change">
-                        <td class="<?= TD ?> font-label text-iron-red-text tabular-nums">#<?= e($r['Receipt_no']) ?></td>
-                        <td class="<?= TD ?> font-title text-title-md"><?= e($r['Member_Name']) ?></td>
-                        <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Plan_Name']) ?></td>
-                        <td class="<?= TD ?> text-right font-label tabular-nums">৳<?= number_format((float) $r['Amount_paid']) ?></td>
-                        <td class="<?= TD ?> text-on-surface-muted tabular-nums"><?= e($r['Date_of_purchase']) ?></td>
-                        <td class="<?= TD ?> text-on-surface-muted tabular-nums"><?= e($r['Date_of_creation']) ?></td>
-                        <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Issued_By'] ?? '—') ?></td>
-                    </tr>
-                <?php endwhile; ?>
-            </tbody>
-        </table>
+    <div class="px-6 py-4 border-b border-outline flex items-center justify-between">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Recent Receipts</h2>
+        <a href="receipts.php" class="font-label text-label-md text-iron-red-text hover:underline">All receipts</a>
     </div>
+    <?php receipts_table($receipts); ?>
 </section>
 <?php app_end();

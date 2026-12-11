@@ -2,7 +2,10 @@
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
 require_once('../../includes/layout.php');
+require_once('../../includes/profile.php');
 require_role('Receptionist');
+
+$error = profile_handle($conn, 'receptionist.php');
 
 $stmt = $conn->prepare("
     SELECT u.Name, u.Email, u.Age, u.Gender, u.Address, r.Salary
@@ -23,12 +26,24 @@ $receipts = $conn->query("
     FROM receipt r
     JOIN user u ON r.Member_id = u.ID
     JOIN membership_plan mp ON r.Plan_id = mp.Plan_id
+    WHERE r.Voided_on IS NULL
     ORDER BY r.Receipt_no DESC
     LIMIT 6
 ")->fetch_all(MYSQLI_ASSOC);
 
+$statuses = array_count_values(array_map(fn($m) => membership_status($m['Valid_until']), membership_rows($conn)));
+$today = [
+    ['how_to_reg', 'Checked in today', (int) $conn->query("SELECT COUNT(*) FROM attendance WHERE DATE(Check_in) = '" . date('Y-m-d') . "'")->fetch_row()[0], 'attendance.php'],
+    ['event_repeat', 'Expiring this week', $statuses['Expiring'] ?? 0, 'renewals.php'],
+    ['event_busy', 'Expired', $statuses['Expired'] ?? 0, 'renewals.php'],
+    ['mail', 'New enquiries', (int) $conn->query("SELECT COUNT(*) FROM enquiry WHERE Status = 'New'")->fetch_row()[0], 'enquiries.php'],
+];
+$success = $_SESSION['success_message'] ?? '';
+unset($_SESSION['success_message']);
+
 app_start('Front Desk', 'Dashboard', $receptionist['Name']);
 banner('banner-reception', 'Front desk · ' . date('l, j F Y'), 'Welcome back,', $receptionist['Name']);
+alerts($success, $error);
 ?>
 <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <?php foreach ([
@@ -78,19 +93,15 @@ banner('banner-reception', 'Front desk · ' . date('l, j F Y'), 'Welcome back,',
         </div>
     </div>
 
-    <aside class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-5">
-        <div class="flex items-center gap-4 pb-4 border-b border-outline">
-            <?= avatar((int) $_SESSION['user_id'], $receptionist['Name'], 'w-14 h-14') ?>
-            <div class="min-w-0">
-                <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Information</h2>
-                <p class="font-body text-body-sm text-on-surface-muted truncate"><?= e($receptionist['Email']) ?></p>
-            </div>
-        </div>
-        <dl class="grid grid-cols-2 gap-4">
-            <?php foreach (['Age' => $receptionist['Age'], 'Gender' => $receptionist['Gender'], 'Address' => $receptionist['Address'], 'Salary' => '৳' . number_format((float) $receptionist['Salary'])] as $k => $v): ?>
-                <div><dt class="font-label text-label-sm uppercase text-on-surface-muted"><?= $k ?></dt><dd class="font-body text-body-md text-on-surface tabular-nums"><?= e($v) ?></dd></div>
-            <?php endforeach; ?>
-        </dl>
+    <aside class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-2">
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface pb-3 border-b border-outline">Today</h2>
+        <?php foreach ($today as [$ic, $label, $n, $href]): ?>
+            <a href="<?= $href ?>" class="flex items-center justify-between gap-3 rounded-md px-3 py-3 hover:bg-surface-container-high transition-colors duration-state-change">
+                <span class="flex items-center gap-3 font-body text-body-md text-on-surface"><?= icon($ic, 'text-iron-red text-title-lg') ?><?= e($label) ?></span>
+                <span class="font-display text-headline-md tabular-nums <?= $n ? 'text-iron-red' : 'text-on-surface-muted' ?>"><?= $n ?></span>
+            </a>
+        <?php endforeach; ?>
     </aside>
 </section>
+<?php profile_section(profile_user($conn), $error !== '', ['Salary' => '৳' . number_format((float) $receptionist['Salary'])]); ?>
 <?php app_end();

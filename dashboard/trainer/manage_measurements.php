@@ -35,16 +35,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    if (isset($_POST['note_delete_id'])) {
+        $id = (int) $_POST['note_delete_id'];
+        $stmt = $conn->prepare("DELETE FROM trainer_note WHERE Note_ID = ? AND Member_ID = ?");
+        $stmt->bind_param("ii", $id, $member_id);
+        $stmt->execute();
+        $_SESSION['success_message'] = 'Note deleted.';
+        header('Location: ' . $self . '#notes');
+        exit();
+    }
+    if (isset($_POST['note_title'])) {
+        $title = trim($_POST['note_title']);
+        $body = trim($_POST['note_body'] ?? '');
+        if ($title === '' || $body === '') {
+            $error = 'A note needs a title and some text.';
+        } else {
+            $now = date('Y-m-d H:i:s');
+            $stmt = $conn->prepare("INSERT INTO trainer_note (Member_ID, Trainer_ID, Title, Body, Created_at) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param("iisss", $member_id, $trainer_id, $title, $body, $now);
+            $stmt->execute();
+            $_SESSION['success_message'] = 'Note saved. ' . explode(' ', $member['Name'])[0] . ' can see it on their dashboard.';
+            header('Location: ' . $self . '#notes');
+            exit();
+        }
+    }
+
     $height = (float) ($_POST['height'] ?? 0);
     $weight = (float) ($_POST['weight'] ?? 0);
     $date = $_POST['date'] ?? '';
 
-    if ($height < 50 || $height > 272) {
+    if (isset($_POST['note_title'])) {
+        // the note's own error is already set above
+    } elseif ($height < 50 || $height > 272) {
         $error = 'Height should be between 50 and 272 cm.';
     } elseif ($weight < 20 || $weight > 400) {
         $error = 'Weight should be between 20 and 400 kg.';
     } elseif (DateTime::createFromFormat('Y-m-d', $date) === false || $date > date('Y-m-d')) {
         $error = 'Pick a real date that isn\'t in the future.';
+    } elseif (isset($_POST['measurement_id'])) {
+        $id = (int) $_POST['measurement_id'];
+        $stmt = $conn->prepare("UPDATE body_measurement SET Height = ?, Weight = ?, Date_of_measurement = ? WHERE Measurement_ID = ? AND Member_ID = ?");
+        $stmt->bind_param("ddsii", $height, $weight, $date, $id, $member_id);
+        $stmt->execute();
+        $_SESSION['success_message'] = 'Measurement updated.';
+        header('Location: ' . $self);
+        exit();
     } else {
         $stmt = $conn->prepare("INSERT INTO body_measurement (Member_ID, Trainer_ID, Height, Weight, Date_of_measurement) VALUES (?, ?, ?, ?, ?)");
         $stmt->bind_param("iidds", $member_id, $trainer_id, $height, $weight, $date);
@@ -65,13 +100,18 @@ $stmt->bind_param("i", $member_id);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
+$stmt = $conn->prepare("SELECT n.*, u.Name AS Author FROM trainer_note n JOIN user u ON u.ID = n.Trainer_ID WHERE n.Member_ID = ? ORDER BY n.Created_at DESC");
+$stmt->bind_param("i", $member_id);
+$stmt->execute();
+$notes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
 $success = $_SESSION['success_message'] ?? '';
 unset($_SESSION['success_message']);
 $latest = $rows[0] ?? null;
 $first = $rows ? $rows[count($rows) - 1] : null;
 $change = ($latest && $first && $latest !== $first) ? $latest['Weight'] - $first['Weight'] : null;
 
-app_start('Measurements', 'Measurements', current_user_name($conn));
+app_start('Member Progress', 'My Members', current_user_name($conn));
 ?>
 <header class="<?= CARD ?> p-6 flex flex-wrap items-center justify-between gap-6">
     <div class="flex items-center gap-5">
@@ -136,10 +176,22 @@ app_start('Measurements', 'Measurements', current_user_name($conn));
                         <td class="<?= TD ?> text-right tabular-nums <?= $diff > 0 ? 'text-warning' : ($diff < 0 ? 'text-success' : 'text-on-surface-muted') ?>"><?= $diff === null ? '—' : sprintf('%+.1f kg', $diff) ?></td>
                         <td class="<?= TD ?> text-right tabular-nums text-iron-red-text"><?= bmi($r['Height'], $r['Weight']) ?? '—' ?></td>
                         <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Recorded_by'] ?? '—') ?></td>
-                        <td class="<?= TD ?> text-right">
+                        <td class="<?= TD ?>"><span class="flex justify-end gap-2">
+                            <button type="button" data-toggle="m<?= e($r['Measurement_ID']) ?>" aria-expanded="false" aria-label="Edit measurement" class="<?= BTN_GHOST ?> px-3"><?= icon('edit', 'text-iron-red text-body-lg') ?></button>
                             <form method="POST" action="<?= e($self) ?>" onsubmit="return confirmDelete('measurement')">
                                 <input type="hidden" name="delete_id" value="<?= e($r['Measurement_ID']) ?>">
                                 <button type="submit" aria-label="Delete measurement" class="<?= BTN_GHOST ?> px-3"><?= icon('delete', 'text-iron-red text-body-lg') ?></button>
+                            </form>
+                        </span></td>
+                    </tr>
+                    <tr id="m<?= e($r['Measurement_ID']) ?>" hidden class="bg-surface-container-high">
+                        <td colspan="7" class="px-6 py-4">
+                            <form method="POST" action="<?= e($self) ?>" class="flex flex-wrap items-end gap-4">
+                                <input type="hidden" name="measurement_id" value="<?= e($r['Measurement_ID']) ?>">
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Date</span><input type="date" name="date" max="<?= date('Y-m-d') ?>" class="field tabular-nums" required value="<?= e($r['Date_of_measurement']) ?>"></label>
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Height (cm)</span><input type="number" step="0.01" min="50" max="272" name="height" class="field tabular-nums !w-32" required value="<?= e($r['Height']) ?>"></label>
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Weight (kg)</span><input type="number" step="0.01" min="20" max="400" name="weight" class="field tabular-nums !w-32" required value="<?= e($r['Weight']) ?>"></label>
+                                <button type="submit" class="<?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Save</button>
                             </form>
                         </td>
                     </tr>
@@ -147,5 +199,36 @@ app_start('Measurements', 'Measurements', current_user_name($conn));
             </tbody>
         </table>
     </div>
+</section>
+
+<section id="notes" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-8">
+    <div class="lg:col-span-8 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md uppercase text-on-surface">Notes &amp; <span class="text-iron-red">Workout Plans</span></h2>
+        <?php if (!$notes): ?><p class="<?= CARD ?> p-6 text-on-surface-muted">No notes yet. Write a plan or feedback and the member sees it on their dashboard.</p><?php endif; ?>
+        <?php foreach ($notes as $n): ?>
+            <article class="<?= CARD ?> p-6 flex flex-col gap-3">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="font-title text-title-lg"><?= e($n['Title']) ?></h3>
+                        <p class="font-body text-body-sm text-on-surface-muted"><?= e($n['Author']) ?> · <?= e(date('j M Y', strtotime($n['Created_at']))) ?></p>
+                    </div>
+                    <form method="POST" action="<?= e($self) ?>" onsubmit="return confirmDelete('note')">
+                        <input type="hidden" name="note_delete_id" value="<?= e($n['Note_ID']) ?>">
+                        <button type="submit" aria-label="Delete note" class="<?= BTN_GHOST ?> px-3"><?= icon('delete', 'text-iron-red text-body-lg') ?></button>
+                    </form>
+                </div>
+                <p class="font-body text-body-md text-on-surface whitespace-pre-line"><?= e($n['Body']) ?></p>
+            </article>
+        <?php endforeach; ?>
+    </div>
+    <aside class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-4">
+        <div class="flex items-center gap-2 pb-3 border-b border-outline"><?= icon('edit_note', 'text-iron-red text-headline-sm') ?>
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface">New Note</h2></div>
+        <form method="POST" action="<?= e($self) ?>#notes" class="flex flex-col gap-4">
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Title</span><input type="text" name="note_title" maxlength="100" class="field" placeholder="e.g. Week 3 plan" required value="<?= e($_POST['note_title'] ?? '') ?>"></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Note</span><textarea name="note_body" rows="6" class="field" placeholder="Exercises, sets, diet tips…" required><?= e($_POST['note_body'] ?? '') ?></textarea></label>
+            <button type="submit" class="<?= BTN ?>"><?= icon('send', 'text-title-lg') ?> Save Note</button>
+        </form>
+    </aside>
 </section>
 <?php app_end();

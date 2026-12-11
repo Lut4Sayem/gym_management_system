@@ -4,7 +4,37 @@ session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax']);
 require_once('includes/db_connect.php');
 require_once('includes/layout.php');
 
-$plans = $conn->query("SELECT Name, Duration, Amount FROM membership_plan ORDER BY Duration")->fetch_all(MYSQLI_ASSOC);
+// Website enquiry: goes to the front desk's Enquiries page.
+$formError = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['enquiry'])) {
+    $name = trim($_POST['name'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $plan_id = (int) ($_POST['plan_id'] ?? 0) ?: null;
+    $message = trim($_POST['message'] ?? '');
+    if (($_POST['website'] ?? '') !== '') {
+        header('Location: index.php?sent=1#join'); // honeypot filled in: a bot, drop it quietly
+        exit();
+    }
+    if ($name === '' || !preg_match('/^[0-9+\-\s]{7,20}$/', $phone)) {
+        $formError = 'Please enter your name and a phone number.';
+    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $formError = 'That email doesn\'t look right.';
+    } elseif (strlen($message) > 1000) {
+        $formError = 'Please keep the message under 1000 characters.';
+    } else {
+        $now = date('Y-m-d H:i:s');
+        $emailOrNull = $email ?: null;
+        $stmt = $conn->prepare("INSERT INTO enquiry (Name, Phone, Email, Plan_id, Message, Created_at) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("sssiss", $name, $phone, $emailOrNull, $plan_id, $message, $now);
+        $stmt->execute();
+        header('Location: index.php?sent=1#join');
+        exit();
+    }
+}
+$pickedPlan = (int) ($_POST['plan_id'] ?? $_GET['plan'] ?? 0);
+
+$plans = $conn->query("SELECT Plan_id, Name, Duration, Amount FROM membership_plan ORDER BY Duration")->fetch_all(MYSQLI_ASSOC);
 $trainers = $conn->query("
     SELECT u.ID, u.Name, t.Shift_start, t.Shift_end
     FROM trainer t JOIN user u ON u.ID = t.Trainer_ID
@@ -51,7 +81,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
                 Dhaka's high-performance strength floor with certified coaches, <?= e($totalItems) ?>+ pieces of kit, and training shifts from 08:00 to 20:00.
             </p>
             <div class="flex flex-wrap items-center gap-4 pt-2">
-                <a href="#plans" class="inline-flex items-center justify-center rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-8 py-3.5 font-label text-label-lg transition-colors duration-state-change">Join Now</a>
+                <a href="#join" class="inline-flex items-center justify-center rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-8 py-3.5 font-label text-label-lg transition-colors duration-state-change">Join Now</a>
                 <a href="#plans" class="inline-flex items-center justify-center rounded-full bg-surface-container-high hover:bg-outline text-on-surface border border-outline-strong px-8 py-3.5 font-label text-label-lg transition-colors duration-state-change">See Plans</a>
             </div>
         </div>
@@ -101,7 +131,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
                             <li class="flex items-center gap-2"><?= icon('check_circle', 'text-iron-red text-body-lg') ?> Progress tracking</li>
                         </ul>
                     </div>
-                    <a href="#contact" class="w-full inline-flex items-center justify-center rounded-full px-5 py-3 font-label text-label-lg transition-colors duration-state-change <?= $best ? 'bg-iron-red hover:bg-iron-red-hover text-on-primary' : 'bg-surface-container-high hover:bg-outline text-on-surface border border-outline-strong' ?>">Choose <?= e($p['Name']) ?></a>
+                    <a href="?plan=<?= e($p['Plan_id']) ?>#join" class="w-full inline-flex items-center justify-center rounded-full px-5 py-3 font-label text-label-lg transition-colors duration-state-change <?= $best ? 'bg-iron-red hover:bg-iron-red-hover text-on-primary' : 'bg-surface-container-high hover:bg-outline text-on-surface border border-outline-strong' ?>">Choose <?= e($p['Name']) ?></a>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -167,6 +197,40 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
             </div>
         </div>
     </section>
+
+    <section id="join" class="max-w-[1360px] mx-auto px-5 sm:px-8 py-16 border-t border-outline grid grid-cols-1 lg:grid-cols-2 gap-10 items-start scroll-mt-20">
+        <div class="flex flex-col gap-5">
+            <p class="font-label text-label-md uppercase tracking-widest text-iron-red-text">Start today</p>
+            <h2 class="font-display text-display-lg-mobile sm:text-display-lg uppercase text-on-surface">Ready to <span class="text-iron-red">join?</span></h2>
+            <p class="font-body text-body-lg text-on-surface-muted text-pretty">Leave your details and the front desk will call you to book a free trial session and set up your membership.</p>
+            <ul class="flex flex-col gap-3 font-body text-body-md text-on-surface">
+                <li class="flex items-center gap-3"><?= icon('call', 'text-iron-red') ?> We call back within one working day</li>
+                <li class="flex items-center gap-3"><?= icon('fitness_center', 'text-iron-red') ?> First session with a trainer is free</li>
+                <li class="flex items-center gap-3"><?= icon('location_on', 'text-iron-red') ?> Banani, Dhaka · 08:00 to 20:00 daily</li>
+            </ul>
+        </div>
+        <div class="rounded-card bg-surface-container border border-outline p-6 sm:p-8">
+            <?php if (isset($_GET['sent'])): ?>
+                <div class="flex flex-col items-start gap-3 py-6">
+                    <?= icon('check_circle', 'text-success text-display-lg') ?>
+                    <h3 class="font-headline text-headline-md uppercase text-on-surface">Thanks, we got it</h3>
+                    <p class="font-body text-body-md text-on-surface-muted">The front desk will call you soon. You can also walk in any day between 08:00 and 20:00.</p>
+                </div>
+            <?php else: ?>
+                <form method="POST" action="index.php#join" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <?php if ($formError): ?><p role="alert" class="sm:col-span-2 rounded-md bg-iron-red-tint text-iron-red-text px-4 py-3 font-body text-body-md"><?= e($formError) ?></p><?php endif; ?>
+                    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Name</span><input type="text" name="name" maxlength="100" class="field" required autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>"></label>
+                    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Phone</span><input type="tel" name="phone" maxlength="20" class="field" required autocomplete="tel" placeholder="01XXX-XXXXXX" value="<?= e($_POST['phone'] ?? '') ?>"></label>
+                    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Email <span class="text-on-surface-muted">(optional)</span></span><input type="email" name="email" maxlength="255" class="field" autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"></label>
+                    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Plan</span>
+                        <select name="plan_id" class="field"><option value="0">Not sure yet</option><?php foreach ($plans as $p): ?><option value="<?= e($p['Plan_id']) ?>" <?= $pickedPlan === (int) $p['Plan_id'] ? 'selected' : '' ?>><?= e($p['Name']) ?> · ৳<?= number_format((float) $p['Amount']) ?></option><?php endforeach; ?></select></label>
+                    <label class="flex flex-col gap-1.5 sm:col-span-2"><span class="font-label text-label-md text-on-surface">Message <span class="text-on-surface-muted">(optional)</span></span><textarea name="message" rows="3" maxlength="1000" class="field" placeholder="Goals, questions, best time to call"><?= e($_POST['message'] ?? '') ?></textarea></label>
+                    <label class="hidden" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                    <button type="submit" name="enquiry" value="1" class="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-3.5 font-label text-label-lg transition-colors duration-state-change"><?= icon('send', 'text-title-lg') ?> Send enquiry</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </section>
 </main>
 
 <footer id="contact" class="bg-surface-container border-t border-outline">
@@ -185,7 +249,7 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
         </div>
         <div class="flex flex-col gap-2">
             <h3 class="font-label text-label-md uppercase text-on-surface">Join</h3>
-            <p class="font-body text-body-sm text-on-surface-muted">Visit the front desk to register and pick a plan.</p>
+            <p class="font-body text-body-sm text-on-surface-muted"><a href="#join" class="text-iron-red-text hover:underline">Send an enquiry</a> or visit the front desk to register.</p>
         </div>
     </div>
 </footer>

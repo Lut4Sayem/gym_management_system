@@ -2,42 +2,44 @@
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
 require_once('../../includes/layout.php');
+require_once('../../includes/profile.php');
 require_role('Admin');
 
-$user_id = $_SESSION['user_id'];
-$error = '';
+$error = profile_handle($conn, 'admin.php');
+$admin = profile_user($conn);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save'])) {
-    $name = trim($_POST['name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $age = (int) ($_POST['age'] ?? 0);
-    $gender = $_POST['gender'] ?? '';
-    $address = trim($_POST['address'] ?? '');
-
-    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Please enter a name and a valid email.';
-    } elseif (!in_array($gender, ['Male', 'Female', 'Other'], true)) {
-        $error = 'Please pick a gender.';
+// Forgot-password requests: the admin sets a temporary password and tells the person.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_request_id'])) {
+    $rid = (int) $_POST['reset_request_id'];
+    $temp = $_POST['temp_password'] ?? '';
+    if (isset($_POST['dismiss'])) {
+        $stmt = $conn->prepare("UPDATE password_reset_request SET Resolved_at = ? WHERE Request_ID = ?");
+        $now = date('Y-m-d H:i:s');
+        $stmt->bind_param("si", $now, $rid);
+        $stmt->execute();
+        $_SESSION['success_message'] = 'Request dismissed.';
+        header('Location: admin.php');
+        exit();
+    } elseif (strlen($temp) < 6) {
+        $error = 'The temporary password must be at least 6 characters.';
     } else {
-        try {
-            $stmt = $conn->prepare("UPDATE user SET Name=?, Email=?, Age=?, Gender=?, Address=? WHERE ID=?");
-            $stmt->bind_param("ssissi", $name, $email, $age, $gender, $address, $user_id);
-            $stmt->execute();
-            $stmt->close();
-            $_SESSION['success_message'] = 'Profile updated.';
-            header('Location: admin.php');
-            exit();
-        } catch (mysqli_sql_exception $ex) {
-            $error = $ex->getCode() === 1062 ? 'That email is already used by another account.' : 'Could not update profile.';
-        }
+        $hash = password_hash($temp, PASSWORD_DEFAULT);
+        $now = date('Y-m-d H:i:s');
+        $conn->begin_transaction();
+        $stmt = $conn->prepare("UPDATE user u JOIN password_reset_request p ON p.User_ID = u.ID SET u.Password = ?, p.Resolved_at = ? WHERE p.Request_ID = ? AND p.Resolved_at IS NULL");
+        $stmt->bind_param("ssi", $hash, $now, $rid);
+        $stmt->execute();
+        $conn->commit();
+        $_SESSION['success_message'] = 'Temporary password set. Give it to the person and ask them to change it from their profile.';
+        header('Location: admin.php');
+        exit();
     }
 }
-
-$stmt = $conn->prepare("SELECT * FROM user WHERE ID = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$admin = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+$resets = $conn->query("
+    SELECT p.Request_ID, p.Requested_at, u.Name, u.Email, u.User_type
+    FROM password_reset_request p JOIN user u ON u.ID = p.User_ID
+    WHERE p.Resolved_at IS NULL ORDER BY p.Requested_at
+")->fetch_all(MYSQLI_ASSOC);
 
 // Quick numbers for the dashboard.
 $counts = $conn->query("
@@ -46,8 +48,8 @@ $counts = $conn->query("
         (SELECT COUNT(*) FROM trainer) AS trainers,
         (SELECT COUNT(*) FROM gym_equipment) AS machines,
         (SELECT COALESCE(SUM(Quantity), 0) FROM gym_equipment) AS equipment,
-        (SELECT COUNT(*) FROM receipt) AS receipts,
-        (SELECT COALESCE(SUM(Amount_paid), 0) FROM receipt) AS revenue
+        (SELECT COUNT(*) FROM receipt WHERE Voided_on IS NULL) AS receipts,
+        (SELECT COALESCE(SUM(Amount_paid), 0) FROM receipt WHERE Voided_on IS NULL) AS revenue
 ")->fetch_assoc();
 
 // Active = the member's latest payment for their current plan has not run out yet.
@@ -56,7 +58,7 @@ $active = (int) $conn->query("
         SELECT u.Member_ID
         FROM uses u
         JOIN membership_plan mp ON mp.Plan_id = u.Plan_ID
-        JOIN receipt r ON r.Member_id = u.Member_ID AND r.Plan_id = u.Plan_ID
+        JOIN receipt r ON r.Member_id = u.Member_ID AND r.Plan_id = u.Plan_ID AND r.Voided_on IS NULL
         GROUP BY u.Member_ID, mp.Duration
         HAVING DATE_ADD(MAX(r.Date_of_purchase), INTERVAL mp.Duration DAY) >= CURDATE()
     ) a
@@ -73,6 +75,28 @@ app_start('Admin Dashboard', 'Dashboard', $admin['Name']);
 banner('banner-admin', 'Club overview · ' . date('l, j F Y'), 'Welcome back,', $firstName);
 alerts($success, $error);
 ?>
+<?php if ($resets): ?>
+<section class="<?= CARD ?> border-iron-red/50 p-6 sm:p-8 flex flex-col gap-4">
+    <div class="flex items-center gap-2"><?= icon('lock_reset', 'text-iron-red text-headline-sm') ?>
+        <h2 class="font-headline text-headline-sm uppercase text-on-surface">Password Reset Requests</h2></div>
+    <ul class="divide-y divide-outline">
+        <?php foreach ($resets as $r): ?>
+            <li class="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="font-title text-title-md"><?= e($r['Name']) ?> <span class="text-on-surface-muted font-body text-body-sm">· <?= e($r['User_type'] === 'Receptionist' ? 'Front Desk' : $r['User_type']) ?></span></p>
+                    <p class="font-body text-body-sm text-on-surface-muted"><?= e($r['Email']) ?> · asked <?= e(date('j M, H:i', strtotime($r['Requested_at']))) ?></p>
+                </div>
+                <form method="POST" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="reset_request_id" value="<?= e($r['Request_ID']) ?>">
+                    <input type="text" name="temp_password" minlength="6" placeholder="Temporary password" class="field !w-56" aria-label="Temporary password for <?= e($r['Name']) ?>">
+                    <button type="submit" class="<?= BTN ?> py-2.5">Set password</button>
+                    <button type="submit" name="dismiss" value="1" formnovalidate class="<?= BTN_GHOST ?>">Dismiss</button>
+                </form>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+<?php endif; ?>
 <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
     <article class="rounded-card bg-iron-red text-on-primary p-6 flex flex-col justify-between gap-3">
         <div class="flex items-center justify-between">
@@ -164,42 +188,5 @@ alerts($success, $error);
     </div>
 </section>
 
-<section id="profile" class="rounded-card bg-surface-container border border-outline p-6 sm:p-8 flex flex-col gap-6 scroll-mt-8">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-            <?= avatar((int) $user_id, $admin['Name'], 'w-14 h-14') ?>
-            <div>
-                <h2 class="font-headline text-headline-sm uppercase text-on-surface">Your Profile</h2>
-                <p class="font-body text-body-sm text-on-surface-muted"><?= e($admin['Email']) ?></p>
-            </div>
-        </div>
-        <button type="button" class="rounded-full bg-surface-container-high hover:bg-outline border border-outline-strong px-5 py-2.5 font-label text-label-lg text-on-surface"
-                onclick="toggleVisibility('profileDetails', this)"><?= $error ? 'Hide Details' : 'Show Details' ?></button>
-    </div>
-
-    <div id="profileDetails" style="display: <?= $error ? 'block' : 'none' ?>;">
-        <form method="POST" class="flex flex-col gap-5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <label class="flex flex-col gap-2"><span class="font-label text-label-md text-on-surface-muted">Name</span>
-                    <input type="text" name="name" class="field" value="<?= e($admin['Name']) ?>" readonly required></label>
-                <label class="flex flex-col gap-2"><span class="font-label text-label-md text-on-surface-muted">Email</span>
-                    <input type="email" name="email" class="field" value="<?= e($admin['Email']) ?>" readonly required></label>
-                <label class="flex flex-col gap-2"><span class="font-label text-label-md text-on-surface-muted">Age</span>
-                    <input type="number" name="age" min="0" max="120" class="field" value="<?= e($admin['Age']) ?>" readonly></label>
-                <label class="flex flex-col gap-2"><span class="font-label text-label-md text-on-surface-muted">Gender</span>
-                    <select name="gender" class="field" disabled required>
-                        <?php foreach (['Male', 'Female', 'Other'] as $g): ?>
-                            <option value="<?= $g ?>" <?= $admin['Gender'] === $g ? 'selected' : '' ?>><?= $g ?></option>
-                        <?php endforeach; ?>
-                    </select></label>
-            </div>
-            <label class="flex flex-col gap-2"><span class="font-label text-label-md text-on-surface-muted">Address</span>
-                <textarea name="address" rows="2" class="field" readonly><?= e($admin['Address']) ?></textarea></label>
-            <div class="flex gap-3">
-                <button type="button" data-role="edit" onclick="enableEdit('profileDetails')" class="rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-3 font-label text-label-lg">Edit Profile</button>
-                <button type="submit" name="save" data-role="save" style="display: none;" class="rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-3 font-label text-label-lg">Save Changes</button>
-            </div>
-        </form>
-    </div>
-</section>
+<?php profile_section($admin, $error !== '' && isset($_POST['save_profile'])); ?>
 <?php app_end();

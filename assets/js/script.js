@@ -104,3 +104,29 @@ document.addEventListener('DOMContentLoaded', () => {
     if (plan && plan.value && !document.getElementById('amount_paid').value) updateAmount(plan);
     syncReceipt();
 });
+
+// Generic live search: <input data-search-target="#box"> hides .search-row elements inside #box
+// whose data-search text doesn't contain the query, and shows [data-no-match] when nothing is left.
+document.addEventListener('input', (ev) => {
+    const sel = ev.target.dataset && ev.target.dataset.searchTarget;
+    if (!sel) return;
+    const box = document.querySelector(sel);
+    const q = ev.target.value.trim().toLowerCase();
+    let shown = 0;
+    box.querySelectorAll('.search-row').forEach(row => {
+        row.hidden = !row.dataset.search.includes(q);
+        shown += !row.hidden;
+    });
+    const empty = box.querySelector('[data-no-match]');
+    if (empty) empty.hidden = shown > 0;
+});
+
+// Staff form: show only the fields for the picked role.
+document.addEventListener('change', (ev) => {
+    if (ev.target.id !== 'staffRole') return;
+    document.querySelectorAll('[data-role-fields]').forEach(box => {
+        const on = box.dataset.roleFields === ev.target.value;
+        box.hidden = !on;
+        box.disabled = !on; // a disabled fieldset is skipped by validation and not submitted
+    });
+});

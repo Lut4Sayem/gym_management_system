@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $gender = $_POST['gender'] ?? '';
         $address = trim($_POST['address'] ?? '');
         $trainer_id = (int) ($_POST['trainer_id'] ?? 0);
+        $plan_id = (int) ($_POST['plan_id'] ?? 0);
 
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($gender, ['Male', 'Female', 'Other'], true)) {
             $_SESSION['error_message'] = 'Name, a valid email and gender are required.';
@@ -32,6 +33,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->bind_param("ii", $id, $trainer_id);
                     $stmt->execute();
                 }
+                // Switching plan: validity then follows payments for the new plan.
+                if ($plan_id > 0) {
+                    $stmt = $conn->prepare("DELETE FROM uses WHERE Member_ID = ?");
+                    $stmt->bind_param("i", $id);
+                    $stmt->execute();
+                    $stmt = $conn->prepare("INSERT INTO uses (Plan_ID, Member_ID) VALUES (?, ?)");
+                    $stmt->bind_param("ii", $plan_id, $id);
+                    $stmt->execute();
+                }
                 $conn->commit();
                 $_SESSION['success_message'] = 'Member updated.';
             } catch (mysqli_sql_exception $ex) {
@@ -45,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) $_POST['delete_id'];
         $conn->begin_transaction();
         try {
-            foreach (['trains', 'uses', 'body_measurement'] as $table) {
+            foreach (['trains', 'uses', 'body_measurement', 'attendance', 'training_session', 'trainer_note'] as $table) {
                 $stmt = $conn->prepare("DELETE FROM $table WHERE Member_ID = ?");
                 $stmt->bind_param("i", $id);
                 $stmt->execute();
@@ -74,9 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $members = $conn->query("
     SELECT u.ID, u.Name, u.Email, u.Age, u.Gender, u.Address, m.Date_of_joining,
            (SELECT Trainer_ID FROM trains t WHERE t.Member_ID = u.ID LIMIT 1) AS Trainer_ID,
-           mp.Name AS Plan_Name,
+           mp.Name AS Plan_Name, us.Plan_ID AS Plan_id,
            (SELECT DATE_ADD(MAX(r.Date_of_purchase), INTERVAL mp.Duration DAY)
-            FROM receipt r WHERE r.Member_id = u.ID AND r.Plan_id = us.Plan_ID) AS Valid_until
+            FROM receipt r WHERE r.Member_id = u.ID AND r.Plan_id = us.Plan_ID AND r.Voided_on IS NULL) AS Valid_until
     FROM user u
     JOIN member m ON u.ID = m.Member_ID
     LEFT JOIN uses us ON us.Member_ID = u.ID
@@ -85,6 +95,7 @@ $members = $conn->query("
     ORDER BY u.Name
 ");
 $trainers = $conn->query("SELECT t.Trainer_ID, u.Name FROM trainer t JOIN user u ON u.ID = t.Trainer_ID ORDER BY u.Name")->fetch_all(MYSQLI_ASSOC);
+$plans = $conn->query("SELECT Plan_id, Name FROM membership_plan ORDER BY Duration")->fetch_all(MYSQLI_ASSOC);
 
 $success = $_SESSION['success_message'] ?? '';
 $error = $_SESSION['error_message'] ?? '';
@@ -107,7 +118,7 @@ $trainerNames = array_column($trainers, 'Name', 'Trainer_ID');
                 <?php if ($members->num_rows === 0): ?><tr><td colspan="6" class="<?= TD ?> text-on-surface-muted">No members yet.</td></tr><?php endif; ?>
                 <?php while ($row = $members->fetch_assoc()):
                     $id = (int) $row['ID'];
-                    $expired = $row['Valid_until'] && $row['Valid_until'] < date('Y-m-d');
+                    $status = membership_status($row['Valid_until']);
                     $trainerName = $trainerNames[$row['Trainer_ID']] ?? ''; ?>
                     <tr class="member-row hover:bg-surface-container-high transition-colors duration-state-change" data-search="<?= e(strtolower($row['Name'] . ' ' . $row['Email'] . ' ' . $trainerName)) ?>">
                         <td class="<?= TD ?>">
@@ -121,7 +132,7 @@ $trainerNames = array_column($trainers, 'Name', 'Trainer_ID');
                         <td class="<?= TD ?> text-on-surface-muted"><?= e($trainerName ?: '—') ?></td>
                         <td class="<?= TD ?>">
                             <?php if (!$row['Valid_until']): ?><span class="text-on-surface-muted">No payment</span>
-                            <?php else: ?><span class="flex items-center gap-2 tabular-nums"><?= e(date('j M Y', strtotime($row['Valid_until']))) ?> <?= chip($expired ? 'Expired' : 'Active') ?></span><?php endif; ?>
+                            <?php else: ?><span class="flex items-center gap-2 tabular-nums"><?= e(date('j M Y', strtotime($row['Valid_until']))) ?> <?= chip($status) ?></span><?php endif; ?>
                         </td>
                         <td class="<?= TD ?>">
                             <span class="flex justify-end gap-2">
@@ -142,8 +153,10 @@ $trainerNames = array_column($trainers, 'Name', 'Trainer_ID');
                                 <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Age</span><input type="number" name="age" min="0" max="120" class="field" value="<?= e($row['Age']) ?>"></label>
                                 <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Gender</span>
                                     <select name="gender" class="field"><?php foreach (['Male', 'Female', 'Other'] as $g): ?><option value="<?= $g ?>" <?= $row['Gender'] === $g ? 'selected' : '' ?>><?= $g ?></option><?php endforeach; ?></select></label>
-                                <label class="flex flex-col gap-1.5 lg:col-span-3"><span class="font-label text-label-md">Address</span><input type="text" name="address" class="field" value="<?= e($row['Address']) ?>"></label>
-                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Trainer</span>
+                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Address</span><input type="text" name="address" class="field" value="<?= e($row['Address']) ?>"></label>
+                                <label class="flex flex-col gap-1.5 lg:col-span-2"><span class="font-label text-label-md">Plan <span class="text-on-surface-muted">(no receipt needed)</span></span>
+                                    <select name="plan_id" class="field"><?php if (!$row['Plan_id']): ?><option value="0">No plan</option><?php endif; ?><?php foreach ($plans as $p): ?><option value="<?= e($p['Plan_id']) ?>" <?= (int) $row['Plan_id'] === (int) $p['Plan_id'] ? 'selected' : '' ?>><?= e($p['Name']) ?></option><?php endforeach; ?></select></label>
+                                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Trainer</span>
                                     <select name="trainer_id" class="field"><option value="0">None</option><?php foreach ($trainers as $t): ?><option value="<?= e($t['Trainer_ID']) ?>" <?= (int) $row['Trainer_ID'] === (int) $t['Trainer_ID'] ? 'selected' : '' ?>><?= e($t['Name']) ?></option><?php endforeach; ?></select></label>
                                 <button type="submit" class="<?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Save</button>
                             </form>

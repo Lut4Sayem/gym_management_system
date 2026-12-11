@@ -94,7 +94,7 @@ page_head('Log in', '', 'min-h-screen grid grid-cols-1 lg:grid-cols-2');
             </label>
 
             <label class="flex flex-col gap-2">
-                <span class="font-label text-label-md text-on-surface">Password</span>
+                <span class="flex items-center justify-between font-label text-label-md text-on-surface">Password <a href="forgot_password.php" class="text-iron-red-text hover:underline">Forgot password?</a></span>
                 <span class="relative flex items-center">
                     <?= icon('lock', 'text-iron-red absolute left-3.5 text-title-lg pointer-events-none') ?>
                     <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter password"

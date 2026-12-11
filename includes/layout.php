@@ -46,25 +46,36 @@ function icon(string $name, string $class = ''): string
 const NAV = [
     'Admin' => [
         ['dashboard', 'Dashboard', 'admin.php'],
+        ['badge', 'Staff', 'staff.php'],
+        ['groups', 'Members', 'members.php'],
+        ['bar_chart', 'Reports', 'reports.php'],
         ['fitness_center', 'Equipment', 'manage_equipment.php'],
         ['card_membership', 'Membership Plans', 'manage_membership_plan.php'],
         ['person', 'Profile', 'admin.php#profile'],
     ],
     'Receptionist' => [
         ['dashboard', 'Dashboard', 'receptionist.php'],
+        ['how_to_reg', 'Check-in', 'attendance.php'],
         ['person_add', 'Register Member', 'register_member.php'],
         ['groups', 'Manage Members', 'manage_members.php'],
+        ['event_repeat', 'Renewals', 'renewals.php'],
         ['receipt_long', 'Generate Receipt', 'generate_receipts.php'],
+        ['receipt', 'Receipts', 'receipts.php'],
+        ['mail', 'Enquiries', 'enquiries.php'],
+        ['person', 'Profile', 'receptionist.php#profile'],
     ],
     'Trainer' => [
         ['dashboard', 'Dashboard', 'trainer.php'],
+        ['event', 'Sessions', 'trainer.php#sessions'],
         ['groups', 'My Members', 'trainer.php#members'],
-        ['monitoring', 'Measurements', 'trainer.php#members'],
+        ['person', 'Profile', 'trainer.php#profile'],
     ],
     'Member' => [
         ['dashboard', 'Dashboard', 'member.php'],
         ['card_membership', 'My Plan', 'member.php#plan'],
+        ['event', 'Sessions', 'member.php#sessions'],
         ['monitoring', 'Progress', 'member.php#progress'],
+        ['storefront', 'Gym Info', 'member.php#gym'],
         ['person', 'Profile', 'member.php#profile'],
     ],
 ];
@@ -135,6 +146,13 @@ function chip(string $label): string
         'New' => 'bg-info-container text-on-info-container',
         'Fair' => 'bg-warning-container text-on-warning-container',
         'Expired' => 'bg-iron-red-tint text-iron-red-text',
+        'Void' => 'bg-iron-red-tint text-iron-red-text',
+        'Cancelled' => 'bg-iron-red-tint text-iron-red-text',
+        'Expiring' => 'bg-warning-container text-on-warning-container',
+        'Contacted' => 'bg-warning-container text-on-warning-container',
+        'Booked' => 'bg-info-container text-on-info-container',
+        'Done' => 'bg-success-container text-on-success-container',
+        'Joined' => 'bg-success-container text-on-success-container',
         'Poor' => 'bg-iron-red-tint text-iron-red-text',
     ][$label] ?? 'bg-surface-container-high text-on-surface-muted';
     return '<span class="inline-flex rounded-full px-3 py-1 font-label text-label-md ' . $tone . '">' . e($label) . '</span>';
@@ -225,3 +243,71 @@ function bmi($height, $weight): ?float
 {
     return $height > 0 && $weight > 0 ? round($weight / (($height / 100) ** 2), 1) : null;
 }
+
+// Every member with their current plan, when it runs out (latest non-void payment + duration) and last visit.
+function membership_rows(mysqli $conn): array
+{
+    return $conn->query("
+        SELECT u.ID, u.Name, u.Email, mp.Plan_id, mp.Name AS Plan_Name, mp.Amount,
+               (SELECT DATE_ADD(MAX(r.Date_of_purchase), INTERVAL mp.Duration DAY) FROM receipt r
+                WHERE r.Member_id = u.ID AND r.Plan_id = mp.Plan_id AND r.Voided_on IS NULL) AS Valid_until,
+               (SELECT MAX(a.Check_in) FROM attendance a WHERE a.Member_ID = u.ID) AS Last_visit
+        FROM user u
+        JOIN member m ON m.Member_ID = u.ID
+        LEFT JOIN uses us ON us.Member_ID = u.ID
+        LEFT JOIN membership_plan mp ON mp.Plan_id = us.Plan_ID
+        ORDER BY u.Name
+    ")->fetch_all(MYSQLI_ASSOC);
+}
+
+// 'Active', 'Expiring' (within 7 days), 'Expired' or 'No payment'.
+function membership_status(?string $validUntil): string
+{
+    if (!$validUntil) return 'No payment';
+    if ($validUntil < date('Y-m-d')) return 'Expired';
+    return $validUntil <= date('Y-m-d', strtotime('+7 days')) ? 'Expiring' : 'Active';
+}
+
+// Receipts table used by the front desk and admin. $canVoid adds a Void button to live receipts.
+function receipts_table(array $rows, bool $canVoid = false, string $viewBase = ''): void
+{ ?>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-surface-container-high border-b border-outline">
+                <tr><th scope="col" class="<?= TH ?>">Receipt #</th><th scope="col" class="<?= TH ?>">Member</th><th scope="col" class="<?= TH ?>">Plan</th><th scope="col" class="<?= TH ?> text-right">Amount</th><th scope="col" class="<?= TH ?>">Paid on</th><th scope="col" class="<?= TH ?>">Issued by</th><th scope="col" class="<?= TH ?> text-right">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-outline">
+                <?php if (!$rows): ?><tr><td colspan="7" class="<?= TD ?> text-on-surface-muted">No receipts found.</td></tr><?php endif; ?>
+                <?php foreach ($rows as $r): $void = $r['Voided_on'] !== null; ?>
+                    <tr class="search-row hover:bg-surface-container-high transition-colors duration-state-change <?= $void ? 'opacity-60' : '' ?>" data-search="<?= e(strtolower($r['Receipt_no'] . ' ' . $r['Member_Name'] . ' ' . $r['Plan_Name'])) ?>">
+                        <td class="<?= TD ?> font-label text-iron-red-text tabular-nums">#<?= e($r['Receipt_no']) ?></td>
+                        <td class="<?= TD ?>"><span class="flex items-center gap-3"><?= avatar((int) $r['Member_ID'], $r['Member_Name'], 'w-9 h-9') ?><span class="font-title text-title-md"><?= e($r['Member_Name']) ?></span></span></td>
+                        <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Plan_Name']) ?></td>
+                        <td class="<?= TD ?> text-right font-label tabular-nums <?= $void ? 'line-through' : '' ?>">৳<?= number_format((float) $r['Amount_paid']) ?></td>
+                        <td class="<?= TD ?> text-on-surface-muted tabular-nums"><?= e(date('j M Y', strtotime($r['Date_of_purchase']))) ?></td>
+                        <td class="<?= TD ?> text-on-surface-muted"><?= e($r['Issued_By'] ?? '—') ?></td>
+                        <td class="<?= TD ?>"><div class="flex justify-end items-center gap-2">
+                            <?php if ($void): ?><?= chip('Void') ?><?php endif; ?>
+                            <a href="<?= $viewBase ?>receipt.php?no=<?= e($r['Receipt_no']) ?>" class="<?= BTN_GHOST ?>"><?= icon('visibility', 'text-body-lg') ?> View</a>
+                            <?php if ($canVoid && !$void): ?>
+                                <form method="POST" onsubmit="return confirm('Void receipt #<?= e($r['Receipt_no']) ?>? It will stop counting towards revenue and membership validity.')">
+                                    <input type="hidden" name="void_id" value="<?= e($r['Receipt_no']) ?>">
+                                    <button type="submit" class="<?= BTN_GHOST ?> text-iron-red-text"><?= icon('block', 'text-body-lg') ?> Void</button>
+                                </form>
+                            <?php endif; ?>
+                        </div></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php }
+
+const RECEIPTS_SQL = "
+    SELECT r.Receipt_no, r.Member_id AS Member_ID, u.Name AS Member_Name, mp.Name AS Plan_Name, r.Amount_paid,
+           r.Date_of_purchase, r.Date_of_creation, r.Voided_on, g.Name AS Issued_By
+    FROM receipt r
+    JOIN user u ON r.Member_id = u.ID
+    JOIN membership_plan mp ON r.Plan_id = mp.Plan_id
+    LEFT JOIN user g ON r.Generated_by = g.ID";
+
