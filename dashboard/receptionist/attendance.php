@@ -70,7 +70,7 @@ alerts($success, $error);
                     <span class="flex items-center gap-3 min-w-0">
                         <?= avatar((int) $m['ID'], $m['Name'], 'w-10 h-10') ?>
                         <span class="min-w-0">
-                            <span class="block font-title text-title-md truncate"><?= e($m['Name']) ?></span>
+                            <span class="block font-title text-title-md break-words"><?= e($m['Name']) ?></span>
                             <span class="flex items-center gap-2 text-body-sm text-on-surface-muted"><?= chip($s) ?></span>
                         </span>
                     </span>

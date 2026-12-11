@@ -34,7 +34,7 @@ function brand(string $size = 'md'): void
         <span class="<?= $box ?> rounded-md bg-iron-red flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-on-primary text-title-lg" aria-hidden="true">fitness_center</span>
         </span>
-        <span class="font-display text-headline-sm uppercase tracking-wider text-on-surface">IRONHOUSE <span class="text-iron-red">GYM</span></span>
+        <span class="font-display text-headline-sm uppercase tracking-wider text-on-surface whitespace-nowrap">IRONHOUSE <span class="text-iron-red">GYM</span></span>
     </span>
 <?php }
 
@@ -102,7 +102,7 @@ function app_start(string $title, string $active, string $userName): void
     </div>
     <div class="rounded-card bg-surface-container-high border border-outline p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
-            <p class="font-label text-label-lg text-on-surface leading-tight truncate"><?= e($userName) ?></p>
+            <p class="font-label text-label-lg text-on-surface leading-tight break-words"><?= e($userName) ?></p>
             <p class="font-body text-body-sm text-iron-red-text"><?= e($role === 'Receptionist' ? 'Front Desk' : $role) ?></p>
         </div>
         <a href="../../logout.php" aria-label="Log out" title="Log out"

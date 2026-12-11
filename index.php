@@ -52,14 +52,14 @@ page_head('Strength Club in Dhaka', '', 'min-h-screen flex flex-col');
 <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-outline">
     <div class="max-w-[1360px] mx-auto px-5 sm:px-8 py-4 flex items-center justify-between gap-6">
         <a href="#top"><?php brand('lg'); ?></a>
-        <nav class="hidden md:flex items-center gap-8" aria-label="Main navigation">
+        <nav class="hidden lg:flex items-center gap-8" aria-label="Main navigation">
             <a href="#top" class="font-label text-label-lg text-iron-red-text">Home</a>
             <a href="#plans" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Plans</a>
             <a href="#trainers" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Trainers</a>
             <a href="#equipment" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Equipment</a>
             <a href="#contact" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Contact</a>
         </nav>
-        <a href="<?= $loggedIn ? 'dashboard_redirect.php' : 'login.php' ?>" class="inline-flex items-center justify-center rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-2.5 font-label text-label-lg transition-colors duration-state-change">
+        <a href="<?= $loggedIn ? 'dashboard_redirect.php' : 'login.php' ?>" class="inline-flex shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-iron-red hover:bg-iron-red-hover text-on-primary px-6 py-2.5 font-label text-label-lg transition-colors duration-state-change">
             <?= $loggedIn ? 'My Dashboard' : 'Member Login' ?>
         </a>
     </div>

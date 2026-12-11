@@ -45,7 +45,7 @@ alerts($success);
             </div>
             <dl class="flex flex-wrap gap-x-10 gap-y-3 font-body text-body-md">
                 <?php if ($q['Phone'] !== ''): ?><div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Phone</dt><dd><a href="tel:<?= e($q['Phone']) ?>" class="hover:text-iron-red-text"><?= e($q['Phone']) ?></a></dd></div><?php endif; ?>
-                <?php if ($q['Email']): ?><div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Email</dt><dd class="truncate"><a href="mailto:<?= e($q['Email']) ?>" class="hover:text-iron-red-text"><?= e($q['Email']) ?></a></dd></div><?php endif; ?>
+                <?php if ($q['Email']): ?><div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Email</dt><dd class="break-all"><a href="mailto:<?= e($q['Email']) ?>" class="hover:text-iron-red-text"><?= e($q['Email']) ?></a></dd></div><?php endif; ?>
                 <div><dt class="font-label text-label-sm uppercase text-on-surface-muted">Plan</dt><dd><?= e($q['Plan_Name'] ?? 'Not sure yet') ?></dd></div>
             </dl>
             <?php if ($q['Message']): ?><p class="font-body text-body-md text-on-surface-muted border-l-2 border-iron-red pl-3"><?= nl2br(e($q['Message'])) ?></p><?php endif; ?>
