@@ -120,6 +120,6 @@ On Windows XAMPP, if `php` isn't on your PATH, use `C:\xampp\php\php.exe tests/p
 
 ## 👨‍💻 Contributors
 
-- MD. LUTFUR RAHMAN (Backend + DB + Overall Flow)
-- MD. Kamrul Hasan (Receptionist panel)
-- Sadik Ullah (Trainer panel)
+- MD. LUTFUR RAHMAN (Backend + DB + Overall Flow + Frontend Redesign)
+- MD. Kamrul Hasan (Receptionist panel Old)
+- Sadik Ullah (Trainer panel Old)
