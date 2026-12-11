@@ -1,6 +1,7 @@
 <?php
 require_once('../../includes/session_check.php');
 require_once('../../includes/db_connect.php');
+require_once('../../includes/layout.php');
 require_role('Admin');
 
 $admin_id = $_SESSION['user_id'];
@@ -72,88 +73,63 @@ $plans = $conn->query("
 
 $success = $_SESSION['success_message'] ?? '';
 unset($_SESSION['success_message']);
+$planRows = $plans->fetch_all(MYSQLI_ASSOC);
+$bestId = count($planRows) > 2 ? $planRows[count($planRows) - 2]['Plan_id'] : null;
+
+app_start('Membership Plans', 'Membership Plans', current_user_name($conn));
+page_title('Pricing tiers', 'Membership', 'Plans', pill(count($planRows) . ' plans'));
+alerts($success, $error);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Manage Membership Plans | Gym Management System</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-    <script src="../../assets/js/script.js"></script>
-</head>
-<body class="page-with-bg">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <section <?= fill_row(count($planRows), [1, 2, 2, 2], '1.5rem', 'lg:col-span-8') ?>>
+        <?php if (!$planRows): ?>
+            <p class="<?= CARD ?> p-6 text-on-surface-muted sm:col-span-2">No plans yet. Add the first one with the form.</p>
+        <?php endif; ?>
+        <?php foreach ($planRows as $p): $best = $p['Plan_id'] === $bestId; ?>
+            <article class="rounded-card bg-surface-container <?= $best ? 'border-2 border-iron-red' : 'border border-outline' ?> p-6 flex flex-col justify-between gap-6">
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-label text-label-md uppercase text-on-surface-muted tabular-nums"><?= e($p['Duration']) ?> days · #<?= e($p['Plan_id']) ?></span>
+                        <?php if ($best): ?><span class="rounded-full bg-iron-red text-on-primary px-3 py-0.5 font-label text-label-md">Best value</span><?php endif; ?>
+                    </div>
+                    <h2 class="font-headline text-headline-md uppercase text-on-surface"><?= e($p['Name']) ?></h2>
+                    <div class="pt-2"><?= fit_num('৳' . number_format((float) $p['Amount']), $best ? 'text-iron-red' : 'text-on-surface') ?></div>
+                    <p class="font-body text-body-sm text-on-surface-muted flex items-center gap-1.5"><?= icon('groups', 'text-iron-red text-body-lg') ?> <?= e($p['member_count']) ?> member<?= $p['member_count'] == 1 ? '' : 's' ?> on this plan</p>
+                </div>
+                <div class="flex items-center gap-3 pt-4 border-t border-outline">
+                    <a href="?edit=<?= e($p['Plan_id']) ?>" class="flex-1 <?= BTN_GHOST ?> py-2.5"><?= icon('edit', 'text-iron-red text-body-lg') ?> Edit</a>
+                    <form method="POST" class="flex-1 flex" onsubmit="return confirmDelete('plan')">
+                        <input type="hidden" name="delete_id" value="<?= e($p['Plan_id']) ?>">
+                        <button type="submit" class="flex-1 <?= BTN_GHOST ?> py-2.5"><?= icon('delete', 'text-iron-red text-body-lg') ?> Delete</button>
+                    </form>
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </section>
 
-<div class="container">
-    <h2>Manage Membership Plans</h2>
-
-    <?php if ($success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-
-    <div class="card">
-        <h3><?= $editing ? 'Update Membership Plan' : 'Add New Membership Plan' ?></h3>
-        <form method="POST">
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Plan ID:</label>
-                    <input type="number" name="plan_id" min="1" class="form-control" required
-                           value="<?= e($form['Plan_id'] ?? '') ?>" <?= $editing ? 'readonly' : '' ?>>
-                </div>
-                <div class="form-group">
-                    <label>Name:</label>
-                    <input type="text" name="name" class="form-control" required value="<?= e($form['Name'] ?? '') ?>">
-                </div>
-                <div class="form-group">
-                    <label>Duration (days):</label>
-                    <input type="number" name="duration" min="1" class="form-control" required value="<?= e($form['Duration'] ?? '') ?>">
-                </div>
-                <div class="form-group">
-                    <label>Amount (৳):</label>
-                    <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required value="<?= e($form['Amount'] ?? '') ?>">
-                </div>
+    <aside class="lg:col-span-4 <?= CARD ?> p-6 flex flex-col gap-5 lg:sticky lg:top-8">
+        <div class="flex items-center gap-2 pb-3 border-b border-outline">
+            <?= icon($editing ? 'edit' : 'add_circle', 'text-iron-red text-headline-sm') ?>
+            <h2 class="font-headline text-headline-sm uppercase text-on-surface"><?= $editing ? 'Update Plan' : 'Add Plan' ?></h2>
+        </div>
+        <form method="POST" class="flex flex-col gap-4">
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Plan ID</span>
+                <input type="number" name="plan_id" min="1" class="field tabular-nums" required value="<?= e($form['Plan_id'] ?? '') ?>" <?= $editing ? 'readonly' : '' ?>></label>
+            <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Name</span>
+                <input type="text" name="name" class="field" required placeholder="e.g. 2 Month Plan" value="<?= e($form['Name'] ?? '') ?>"></label>
+            <div class="grid grid-cols-2 gap-4">
+                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Duration (days)</span>
+                    <input type="number" name="duration" min="1" class="field tabular-nums" required value="<?= e($form['Duration'] ?? '') ?>"></label>
+                <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">Amount (৳)</span>
+                    <input type="number" step="0.01" min="0.01" name="amount" class="field tabular-nums" required value="<?= e($form['Amount'] ?? '') ?>"></label>
             </div>
             <?php if ($editing): ?>
-                <button type="submit" name="update" class="btn btn-success">Update Plan</button>
-                <a href="manage_membership_plan.php" class="btn btn-secondary">Cancel</a>
+                <button type="submit" name="update" class="mt-2 w-full <?= BTN ?>"><?= icon('save', 'text-title-lg') ?> Update Plan</button>
+                <a href="manage_membership_plan.php" class="w-full <?= BTN_GHOST ?> py-3">Cancel</a>
             <?php else: ?>
-                <button type="submit" name="add" class="btn btn-success">Add Plan</button>
+                <button type="submit" name="add" class="mt-2 w-full <?= BTN ?>"><?= icon('add', 'text-title-lg') ?> Add Plan</button>
             <?php endif; ?>
         </form>
-    </div>
-
-    <div class="card">
-        <h3>All Membership Plans</h3>
-        <div class="table-wrap">
-            <table class="table">
-                <tr><th>Plan ID</th><th>Name</th><th>Duration</th><th>Amount</th><th>Active members</th><th>Actions</th></tr>
-                <?php if ($plans->num_rows === 0): ?>
-                    <tr><td colspan="6">No plans found.</td></tr>
-                <?php endif; ?>
-                <?php while ($row = $plans->fetch_assoc()): ?>
-                    <tr>
-                        <td><?= e($row['Plan_id']) ?></td>
-                        <td><?= e($row['Name']) ?></td>
-                        <td><?= e($row['Duration']) ?> days</td>
-                        <td>৳<?= number_format((float) $row['Amount'], 2) ?></td>
-                        <td><?= e($row['member_count']) ?></td>
-                        <td>
-                            <a href="?edit=<?= e($row['Plan_id']) ?>" class="btn btn-sm btn-primary">Edit</a>
-                            <form method="POST" onsubmit="return confirmDelete('plan')">
-                                <input type="hidden" name="delete_id" value="<?= e($row['Plan_id']) ?>">
-                                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endwhile; ?>
-            </table>
-        </div>
-    </div>
-
-    <div class="navigation">
-        <a href="admin.php" class="btn btn-primary">Back to Admin Dashboard</a>
-        <a href="../../logout.php" class="btn btn-danger">Logout</a>
-    </div>
+    </aside>
 </div>
-
-</body>
-</html>
+<?php app_end();
